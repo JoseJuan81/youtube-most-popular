@@ -1,7 +1,40 @@
 <script lang="ts">
-  // VideoGrid — implemented in Phase 6. Responsive 1/2/3/4 col grid of VideoCard.
+  import type { Video } from '$lib/types';
+  import VideoCard from './VideoCard.svelte';
+  import SkeletonCard from './SkeletonCard.svelte';
+  import EmptyState from './EmptyState.svelte';
+
+  interface Props {
+    videos: readonly Video[];
+    loading: boolean;
+    page: number;
+    pageSize: number;
+  }
+
+  const { videos, loading, page, pageSize }: Props = $props();
+
+  // Global rank = (page - 1) * pageSize + index + 1
+  const rankFor = (i: number) => (page - 1) * pageSize + i + 1;
 </script>
 
-<section class="mx-auto max-w-7xl px-6 py-8 sm:px-8">
-  <span class="text-sm text-apple-text-2">VideoGrid (Phase 6)</span>
+<section class="mx-auto max-w-7xl px-6 py-6 sm:px-8">
+  {#if loading}
+    <div
+      class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      aria-busy="true"
+      aria-label="Cargando videos"
+    >
+      {#each Array(8) as _, i (i)}
+        <SkeletonCard />
+      {/each}
+    </div>
+  {:else if videos.length === 0}
+    <EmptyState />
+  {:else}
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {#each videos as video, i (video.id)}
+        <VideoCard {video} rank={rankFor(i)} />
+      {/each}
+    </div>
+  {/if}
 </section>
