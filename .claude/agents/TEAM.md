@@ -63,6 +63,7 @@ Agent(subagent_type: "tester",    prompt: "Cover the home screen implementation 
 - **No scope creep**: if an agent discovers out-of-scope work, it surfaces it — it does not silently expand.
 - **Questions go up**: if a decision is needed, ask the orchestrator. Do not invent answers.
 - **The user is the final reviewer**: the orchestrator presents work to the user at the end of every loop, not just at the end of the project.
+- **File size cap**: every source file stays under **300 lines** (target ≤ 250). If a file approaches the cap, split by responsibility. Documented in the `file-size-limit` memory and the developer agent contract.
 
 ## What changes from here
 

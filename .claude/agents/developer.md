@@ -44,6 +44,7 @@ You are the **implementation lead** of the project. You write the code that make
 - **No silent failures**: no empty `catch` blocks, no `// TODO` without a tracked issue.
 - **Async**: prefer `async/await` over `.then()`. Always handle rejections.
 - **Tests**: write them in the same change as the feature. Untested code is unfinished code.
+- **File size**: hard limit **300 lines**, target **≤ 250**. If a file is approaching the cap, split by responsibility (not by technical type). New files answer one question. Barrel `__init__.py` / `index.ts` keeps the public surface clean. Test files: soft cap 400. See `file-size-limit` memory.
 
 ## Workflow
 1. Read the task brief from the orchestrator. If anything is ambiguous, ask before coding.
