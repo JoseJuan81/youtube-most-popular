@@ -59,12 +59,20 @@ describe('api.videos.list', () => {
 
   it('passes query parameters', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
-    await api.videos.list({ region: 'US' as Region, language: 'en' as Language, page: 2, page_size: 10 });
+    await api.videos.list({ region: 'US' as Region, language: 'en' as Language, page: 2, page_size: 10, sort_by: 'published_desc' });
     const url = new URL((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string);
     expect(url.searchParams.get('region')).toBe('US');
     expect(url.searchParams.get('language')).toBe('en');
     expect(url.searchParams.get('page')).toBe('2');
     expect(url.searchParams.get('page_size')).toBe('10');
+    expect(url.searchParams.get('sort_by')).toBe('published_desc');
+  });
+
+  it('omits sort_by when not provided', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
+    await api.videos.list({ region: 'US' as Region });
+    const url = new URL((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string);
+    expect(url.searchParams.has('sort_by')).toBe(false);
   });
 
   it('throws ApiError on error envelope', async () => {
@@ -91,6 +99,61 @@ describe('api.videos.list', () => {
       code: 'INTERNAL_ERROR',
       status: 500,
     });
+  });
+});
+
+describe('api.videos.search', () => {
+  it('hits /api/v1/videos/search and forwards params + q', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
+    await api.videos.search({
+      q: 'pilates',
+      region: 'ES' as Region,
+      language: 'es' as Language,
+      page: 2,
+      page_size: 10,
+      sort_by: 'views_desc',
+      video_duration: 'medium',
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchSpy.mock.calls[0]![0] as string);
+    expect(url.pathname).toBe('/api/v1/videos/search');
+    expect(url.searchParams.get('q')).toBe('pilates');
+    expect(url.searchParams.get('region')).toBe('ES');
+    expect(url.searchParams.get('language')).toBe('es');
+    expect(url.searchParams.get('page')).toBe('2');
+    expect(url.searchParams.get('page_size')).toBe('10');
+    expect(url.searchParams.get('sort_by')).toBe('views_desc');
+    expect(url.searchParams.get('video_duration')).toBe('medium');
+  });
+
+  it('forwards channel_id when provided', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
+    await api.videos.search({
+      q: 'espiritualidad',
+      channel_id: 'UCabc' as unknown as import('./types').ChannelId,
+    });
+    const url = new URL((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string);
+    expect(url.searchParams.get('channel_id')).toBe('UCabc');
+  });
+
+  it('throws ApiError on error envelope', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(errorEnvelope('INVALID_QUERY', 'Query too short'), 400),
+    );
+    await expect(api.videos.search({ q: 'a' })).rejects.toMatchObject({
+      code: 'INVALID_QUERY',
+      status: 400,
+    });
+  });
+});
+
+describe('api.channels.search', () => {
+  it('forwards topic_id when provided', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
+    await api.channels.search({ q: 'música', topic_id: '/m/04rlf' });
+    const url = new URL((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string);
+    expect(url.pathname).toBe('/api/v1/channels/search');
+    expect(url.searchParams.get('topic_id')).toBe('/m/04rlf');
   });
 });
 

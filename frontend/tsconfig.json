@@ -31,6 +31,10 @@
       "$lib/*": ["src/lib/*"],
       "$stores": ["src/stores"],
       "$stores/*": ["src/stores/*"],
+      // TypeScript's default resolver skips the `.svelte.ts` compound
+      // extension. Map each Svelte 5 module that lives outside `.svelte`
+      // explicitly so `svelte-check` and IDE tooling can resolve it.
+      "$stores/videos": ["src/stores/videos.svelte.ts"],
       "$components": ["src/components"],
       "$components/*": ["src/components/*"]
     }

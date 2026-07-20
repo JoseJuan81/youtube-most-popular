@@ -1,93 +1,150 @@
 <script lang="ts">
-  import { RefreshCw } from '@lucide/svelte';
-  import type { Language, Region } from '$lib/types';
+  import { ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from '@lucide/svelte';
+  import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
+  import type { AvailableChannel, Mode } from '$stores/videos';
+
+  export type AppView = 'videos' | 'channels' | 'niches';
 
   interface Props {
-    region: Region;
+    region: Region | '';
     language: Language;
-    onRegionChange: (next: Region) => void;
+    sortBy: SortBy;
+    channelFilter: ChannelId | null;
+    channelId: ChannelId | null;
+    videoDuration: VideoDuration;
+    topicId: string;
+    availableChannels: AvailableChannel[];
+    query: string;
+    mode: Mode;
+    view: AppView;
+    datePreset: DatePreset;
+    customAfter?: string;
+    customBefore?: string;
+    filtersOpen: boolean;
+    onFiltersOpenChange: (next: boolean) => void;
+    onViewChange: (view: AppView) => void;
+    onRegionChange: (next: Region | '') => void;
     onLanguageChange: (next: Language) => void;
+    onSortChange: (next: SortBy) => void;
+    onChannelChange: (next: ChannelId | null) => void;
+    onChannelIdChange: (next: ChannelId | null) => void;
+    onVideoDurationChange: (next: VideoDuration) => void;
+    onTopicChange: (next: string) => void;
+    onQueryChange: (next: string) => void;
+    onDateChange: (preset: DatePreset, after?: string, before?: string) => void;
     onRefresh: () => void;
     refreshing: boolean;
   }
 
-  const {
-    region,
-    language,
-    onRegionChange,
-    onLanguageChange,
-    onRefresh,
-    refreshing,
-  }: Props = $props();
+  const p: Props = $props();
 
-  const REGIONS: { code: Region; label: string }[] = [
-    { code: 'ES' as Region, label: 'España' },
-    { code: 'US' as Region, label: 'Estados Unidos' },
-    { code: 'MX' as Region, label: 'México' },
-    { code: 'AR' as Region, label: 'Argentina' },
-    { code: 'GB' as Region, label: 'Reino Unido' },
-    { code: 'JP' as Region, label: 'Japón' },
-  ];
+  const activeFilters = $derived(
+    (p.region ? 1 : 0) +
+      (p.language !== 'es' ? 1 : 0) +
+      (p.sortBy !== 'published_desc' ? 1 : 0) +
+      (p.mode === 'search' && p.datePreset !== 'any' ? 1 : 0) +
+      (p.mode === 'search' && p.videoDuration !== 'any' ? 1 : 0) +
+      (p.mode === 'search' && p.channelId ? 1 : 0) +
+      (p.view === 'channels' && p.topicId ? 1 : 0)
+  );
 
-  const LANGUAGES: { code: Language; label: string }[] = [
-    { code: 'es' as Language, label: 'Español' },
-    { code: 'en' as Language, label: 'English' },
-    { code: 'ja' as Language, label: '日本語' },
-  ];
+  const title = $derived(
+    p.view === 'niches'
+      ? 'Analiza oportunidades'
+      : p.view === 'channels'
+        ? 'Descubre canales'
+        : p.mode === 'search'
+          ? 'Investiga vídeos'
+          : 'Detecta señales'
+  );
+
+  const toggleFilters = () => p.onFiltersOpenChange(!p.filtersOpen);
 </script>
 
-<header
-  class="sticky top-0 z-20 border-b border-apple-border bg-apple-bg/80 backdrop-blur-md"
->
-  <div
-    class="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 sm:px-8 md:flex-row md:items-center md:justify-between"
-  >
-    <div>
-      <h1 class="text-2xl font-semibold tracking-tight text-apple-text sm:text-3xl">
-        Trending
-      </h1>
-      <p class="text-sm text-apple-text-2">
-        Lo más visto en YouTube, ordenado por visualizaciones.
-      </p>
+<header class="sticky top-0 z-20 border-b border-apple-border bg-apple-bg/90 backdrop-blur-md">
+  <div class="mx-auto max-w-7xl px-4 py-3 sm:px-8">
+    <div class="flex items-center justify-between gap-4">
+      <div class="min-w-0">
+        <p class="text-xs font-semibold text-apple-accent">YouTube Strategist</p>
+        <h1 class="truncate text-xl font-semibold text-apple-text">{title}</h1>
+      </div>
+      {#if p.view !== 'niches'}
+        <button
+          class="inline-flex min-h-11 items-center gap-2 rounded-apple border border-apple-border bg-apple-surface px-3 text-sm font-medium text-apple-text shadow-apple-sm disabled:opacity-50"
+          onclick={p.onRefresh}
+          disabled={p.refreshing}
+        >
+          <RefreshCw size={16} class={p.refreshing ? 'animate-spin' : ''} />
+          <span class="hidden sm:inline">Actualizar</span>
+        </button>
+      {/if}
     </div>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <label class="flex items-center gap-2 text-sm text-apple-text-2">
-        <span class="sr-only">Región</span>
-        <select
-          value={region}
-          onchange={(e) => onRegionChange((e.currentTarget as HTMLSelectElement).value as Region)}
-          class="rounded-apple border border-apple-border bg-apple-surface px-3 py-1.5 text-sm text-apple-text shadow-apple-sm transition-colors hover:border-apple-text-2 focus:border-apple-accent focus:outline-none"
+    <nav
+      class="mt-3 grid grid-cols-3 rounded-apple bg-apple-surface p-1 shadow-apple-sm"
+      aria-label="Secciones principales"
+    >
+      {#each [['videos', 'Vídeos'], ['channels', 'Canales'], ['niches', 'Nichos']] as item}
+        <button
+          class="min-h-10 rounded-apple px-3 text-sm font-medium transition {p.view === item[0]
+            ? 'bg-apple-accent text-white shadow-apple-sm'
+            : 'text-apple-text-2 hover:text-apple-text'}"
+          onclick={() => p.onViewChange(item[0] as AppView)}
+          aria-current={p.view === item[0] ? 'page' : undefined}
         >
-          {#each REGIONS as r (r.code)}
-            <option value={r.code}>{r.label}</option>
-          {/each}
-        </select>
-      </label>
+          {item[1]}
+        </button>
+      {/each}
+    </nav>
 
-      <label class="flex items-center gap-2 text-sm text-apple-text-2">
-        <span class="sr-only">Idioma</span>
-        <select
-          value={language}
-          onchange={(e) => onLanguageChange((e.currentTarget as HTMLSelectElement).value as Language)}
-          class="rounded-apple border border-apple-border bg-apple-surface px-3 py-1.5 text-sm text-apple-text shadow-apple-sm transition-colors hover:border-apple-text-2 focus:border-apple-accent focus:outline-none"
+    {#if p.view !== 'niches'}
+      <div class="mt-3 flex gap-2">
+        <label
+          class="flex min-h-11 min-w-0 flex-1 items-center rounded-apple border border-apple-border bg-apple-surface px-3 focus-within:ring-2 focus-within:ring-apple-accent"
         >
-          {#each LANGUAGES as l (l.code)}
-            <option value={l.code}>{l.label}</option>
-          {/each}
-        </select>
-      </label>
+          <Search size={17} class="shrink-0 text-apple-text-2" />
+          <span class="sr-only">
+            {p.view === 'channels' ? 'Buscar canales' : 'Buscar vídeos'}
+          </span>
+          <input
+            type="search"
+            value={p.query}
+            placeholder={p.view === 'channels' ? 'Busca canales o creadores…' : 'Busca una idea o tema…'}
+            oninput={(e) => p.onQueryChange(e.currentTarget.value)}
+            class="min-w-0 flex-1 bg-transparent px-2 text-sm text-apple-text outline-none"
+          />
+          {#if p.query}
+            <button
+              onclick={() => p.onQueryChange('')}
+              aria-label="Limpiar búsqueda"
+              class="text-apple-text-2 hover:text-apple-text"
+            >
+              <X size={16} />
+            </button>
+          {/if}
+        </label>
 
-      <button
-        type="button"
-        onclick={onRefresh}
-        disabled={refreshing}
-        aria-label="Refrescar"
-        class="inline-flex items-center gap-1.5 rounded-apple border border-apple-border bg-apple-surface px-3 py-1.5 text-sm font-medium text-apple-text shadow-apple-sm transition-all duration-250 ease-apple hover:border-apple-text-2 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <RefreshCw size={14} class={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
-        Refrescar
-      </button>
-    </div>
+        <button
+          class="inline-flex min-h-11 items-center gap-2 rounded-apple border border-apple-border bg-apple-surface px-3 text-sm font-medium text-apple-text shadow-apple-sm"
+          onclick={toggleFilters}
+          aria-expanded={p.filtersOpen}
+          aria-controls="filter-drawer"
+        >
+          <SlidersHorizontal size={17} />
+          Filtros
+          {#if activeFilters}
+            <span
+              class="rounded-full bg-apple-accent px-1.5 text-xs font-semibold text-white tabular-nums"
+            >
+              {activeFilters}
+            </span>
+          {/if}
+          <ChevronDown
+            size={14}
+            class={`transition-transform ${p.filtersOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+    {/if}
   </div>
 </header>
