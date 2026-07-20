@@ -34,4 +34,28 @@ def sort_by_views_asc(videos: Sequence[Video]) -> list[Video]:
     return sorted(videos, key=lambda v: v.view_count)
 
 
-__all__ = ["sort_by_views_asc", "sort_by_views_desc"]
+def sort_by_published_desc(videos: Sequence[Video]) -> list[Video]:
+    """Return a new list sorted by `published_at` descending (newest first).
+
+    - Stable: videos sharing the same `published_at` preserve relative order.
+    - Pure: does not mutate the input sequence.
+    - Empty input returns an empty list.
+    - Single-element input returns a one-element list.
+    """
+    return sorted(videos, key=lambda v: v.published_at, reverse=True)
+
+
+def sort_by_published_asc(videos: Sequence[Video]) -> list[Video]:
+    """Return a new list sorted by `published_at` ascending (oldest first).
+
+    Provided for completeness; useful for backfill / history views.
+    """
+    return sorted(videos, key=lambda v: v.published_at)
+
+
+__all__ = [
+    "sort_by_published_asc",
+    "sort_by_published_desc",
+    "sort_by_views_asc",
+    "sort_by_views_desc",
+]

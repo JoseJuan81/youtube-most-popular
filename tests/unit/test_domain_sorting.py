@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from youtube_trending.domain.models import ChannelId, Thumbnail, Video, VideoId
-from youtube_trending.domain.sorting import sort_by_views_asc, sort_by_views_desc
+from youtube_trending.domain.sorting import (
+    sort_by_published_asc,
+    sort_by_published_desc,
+    sort_by_views_asc,
+    sort_by_views_desc,
+)
 
 
-def _video(video_id: str, views: int) -> Video:
+def _video(video_id: str, views: int, *, days_ago: int = 0) -> Video:
+    """Build a video with `view_count=views` and `published_at` = today − days_ago."""
+    published = datetime(2024, 6, 1, tzinfo=UTC) - timedelta(days=days_ago)
     return Video(
         id=VideoId(video_id),
         title=f"Video {video_id}",
         channel_title="Ch",
         channel_id=ChannelId("UC_x"),
         view_count=views,
-        published_at=datetime(2024, 1, 1, tzinfo=UTC),
+        published_at=published,
         thumbnail=Thumbnail(url="x", width=1, height=1),
     )
 
@@ -95,3 +102,60 @@ def test_sort_asc_basic() -> None:
 
 def test_sort_asc_empty() -> None:
     assert sort_by_views_asc([]) == []
+
+
+# ── sort_by_published_desc ────────────────────────────────────────────────
+
+
+def test_sort_published_desc_empty() -> None:
+    assert sort_by_published_desc([]) == []
+
+
+def test_sort_published_desc_single() -> None:
+    v = _video("a", 0, days_ago=1)
+    assert sort_by_published_desc([v]) == [v]
+
+
+def test_sort_published_desc_newest_first() -> None:
+    items = [
+        _video("old", 0, days_ago=30),
+        _video("new", 0, days_ago=0),
+        _video("mid", 0, days_ago=7),
+    ]
+    result = sort_by_published_desc(items)
+    assert [v.id for v in result] == ["new", "mid", "old"]
+
+
+def test_sort_published_desc_is_stable_for_equal_dates() -> None:
+    items = [
+        _video("first", 0, days_ago=1),
+        _video("second", 0, days_ago=1),
+        _video("newer", 0, days_ago=0),
+    ]
+    result = sort_by_published_desc(items)
+    # Newer first; then the two same-day items preserve insertion order.
+    assert [v.id for v in result] == ["newer", "first", "second"]
+
+
+def test_sort_published_desc_does_not_mutate_input() -> None:
+    items = [_video("a", 0, days_ago=5), _video("b", 0, days_ago=1)]
+    original = [v.id for v in items]
+    _ = sort_by_published_desc(items)
+    assert [v.id for v in items] == original
+
+
+# ── sort_by_published_asc ─────────────────────────────────────────────────
+
+
+def test_sort_published_asc_oldest_first() -> None:
+    items = [
+        _video("new", 0, days_ago=0),
+        _video("old", 0, days_ago=30),
+        _video("mid", 0, days_ago=7),
+    ]
+    result = sort_by_published_asc(items)
+    assert [v.id for v in result] == ["old", "mid", "new"]
+
+
+def test_sort_published_asc_empty() -> None:
+    assert sort_by_published_asc([]) == []

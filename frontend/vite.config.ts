@@ -7,6 +7,10 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig({
   plugins: [svelte()],
   resolve: {
+    // Order matters: compound Svelte 5 module extensions (.svelte.ts / .svelte.js)
+    // MUST come before their bare counterparts (.ts / .js) so a file like
+    // `videos.svelte.ts` is preferred over a hypothetical `videos.ts`.
+    extensions: ['.svelte.ts', '.svelte.js', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],
     alias: {
       $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
       $stores: fileURLToPath(new URL('./src/stores', import.meta.url)),

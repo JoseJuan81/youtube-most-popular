@@ -61,6 +61,13 @@ class Settings(BaseSettings):
         description="Cache time-to-live in seconds.",
         ge=1,
     )
+    # Shorter TTL for search results — keywords go stale faster than trending
+    # charts, but a 15-min window still dedups bursts of identical queries.
+    youtube_search_ttl_seconds: int = Field(
+        default=900,
+        description="Cache TTL for search results, in seconds (default 15 minutes).",
+        ge=1,
+    )
 
     # Server
     backend_port: int = Field(

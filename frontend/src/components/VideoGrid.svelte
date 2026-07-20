@@ -17,7 +17,7 @@
   const rankFor = (i: number) => (page - 1) * pageSize + i + 1;
 </script>
 
-<section class="mx-auto max-w-7xl px-6 py-6 sm:px-8">
+<section class="mx-auto max-w-7xl px-4 py-6 sm:px-8">
   {#if loading}
     <div
       class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"

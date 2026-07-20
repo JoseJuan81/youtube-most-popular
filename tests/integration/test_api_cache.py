@@ -14,9 +14,14 @@ def test_refresh_returns_items_count_and_metadata(
     assert response.status_code == 200
     body = response.json()
     assert body["items_refreshed"] == 3
-    assert body["region"] == "ES"
+    # No `region` query param ⇒ global (None), default language `es`.
+    assert body["region"] is None
     assert body["language"] == "es"
     assert "fetched_at" in body
+    # The repo received `None` as region.
+    region, language, _ = fake_repo_from_app.calls[0]
+    assert region is None
+    assert language == "es"
 
 
 def test_refresh_invalidates_cache(
