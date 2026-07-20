@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Video } from '$lib/types';
-  import { videoUrl } from '$lib/types';
+  import { channelUrl, videoUrl } from '$lib/types';
   import { formatPublishedAt, formatViews } from '$lib/format';
-  import { Eye } from '@lucide/svelte';
+  import { Eye, Gauge } from '@lucide/svelte';
 
   interface Props {
     video: Video;
@@ -10,6 +10,8 @@
   }
 
   const { video, rank }: Props = $props();
+  const duration = $derived(video.duration_seconds === undefined ? '' : `${Math.floor(video.duration_seconds / 60)}:${String(video.duration_seconds % 60).padStart(2, '0')}`);
+  const viewsPerDay = $derived(Math.round(video.view_count / Math.max(1, (Date.now() - Date.parse(video.published_at)) / 86_400_000)));
 </script>
 
 <article
@@ -40,22 +42,28 @@
           {rank}
         </span>
       {/if}
+      {#if duration}<span class="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white" aria-label={`Duración ${duration}`}>{duration}</span>{/if}
     </div>
-    <div class="flex flex-col gap-1.5 p-4">
-      <h3 class="line-clamp-2 text-base font-medium leading-snug text-apple-text">
-        {video.title}
-      </h3>
-      <p class="text-sm text-apple-text-2">{video.channel_title}</p>
-      <div class="mt-1 flex items-center gap-3 text-xs text-apple-text-2">
-        <span class="inline-flex items-center gap-1">
-          <Eye size={14} aria-hidden="true" />
-          {formatViews(video.view_count)}
-        </span>
-        <span aria-hidden="true">·</span>
-        <time datetime={video.published_at} title={video.published_at}>
-          {formatPublishedAt(video.published_at)}
-        </time>
-      </div>
-    </div>
+    <h3 class="line-clamp-2 px-4 pt-4 text-base font-medium leading-snug text-apple-text">
+      {video.title}
+    </h3>
   </a>
+
+  <div class="flex flex-col gap-1.5 px-4 pb-4">
+    <a
+      href={channelUrl(video.channel_id)}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="line-clamp-1 w-fit text-sm text-apple-text-2 hover:text-apple-text hover:underline focus:outline-none focus-visible:underline"
+      aria-label={`Abrir canal ${video.channel_title} en YouTube`}
+    >
+      {video.channel_title}
+    </a>
+
+    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-apple-text-2">
+      <span class="inline-flex items-center gap-1"><Eye size={14} aria-hidden="true" />{formatViews(video.view_count)}</span>
+      <span class="inline-flex items-center gap-1" title="Velocidad aproximada desde la publicación"><Gauge size={14} aria-hidden="true" />{formatViews(viewsPerDay)}/día</span>
+      <time datetime={video.published_at} title={video.published_at}>{formatPublishedAt(video.published_at)}</time>
+    </div>
+  </div>
 </article>
