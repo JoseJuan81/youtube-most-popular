@@ -18,6 +18,10 @@ from typing import Any, Final
 INVALID_REGION: Final = "INVALID_REGION"
 INVALID_LANGUAGE: Final = "INVALID_LANGUAGE"
 INVALID_PAGE: Final = "INVALID_PAGE"
+INVALID_CHANNEL: Final = "INVALID_CHANNEL"
+INVALID_QUERY: Final = "INVALID_QUERY"
+INVALID_DATE_RANGE: Final = "INVALID_DATE_RANGE"
+INVALID_TOPIC: Final = "INVALID_TOPIC"
 YOUTUBE_API_KEY_MISSING: Final = "YOUTUBE_API_KEY_MISSING"
 YOUTUBE_QUOTA_EXCEEDED: Final = "YOUTUBE_QUOTA_EXCEEDED"
 YOUTUBE_NETWORK_ERROR: Final = "YOUTUBE_NETWORK_ERROR"
@@ -90,6 +94,99 @@ class InvalidPageError(DomainError):
         )
 
 
+class InvalidChannelError(DomainError):
+    """Channel id is not a valid YouTube channel id.
+
+    YouTube channel ids are 24 characters and start with `UC`.
+    """
+
+    code = INVALID_CHANNEL
+    http_status = 400
+
+    def __init__(self, value: object) -> None:
+        super().__init__(
+            message=(
+                f"Invalid channel id: {value!r}. "
+                "Expected a 24-char id starting with 'UC' (e.g. 'UC_x5XG1OV2P6uZZ5FSM9Ttw')."
+            ),
+            details={"value": value},
+        )
+
+
+class InvalidTopicError(DomainError):
+    """Topic id is not a valid YouTube topic id.
+
+    Accepts any non-empty string starting with `/` and containing at least
+    one extra path segment — e.g. `/m/05zjc` (Gaming), `/m/04rlf` (Music).
+    YouTube's documented format is `/m/<id>` but they reserve the right to
+    add prefixes under the same hierarchy, so we stay loose to avoid
+    rejecting a future-valid id.
+    """
+
+    code = INVALID_TOPIC
+    http_status = 400
+
+    def __init__(self, value: object) -> None:
+        super().__init__(
+            message=(
+                f"Invalid topic id: {value!r}. "
+                "Expected a non-empty path-like id (e.g. '/m/05zjc' for Gaming)."
+            ),
+            details={"value": value},
+        )
+
+
+class InvalidQueryError(DomainError):
+    """Search query is empty or whitespace-only.
+
+    Distinguishes the search-specific validation from the generic
+    `INVALID_CHANNEL` / `INVALID_REGION` family. Over-long queries are
+    silently truncated by the use case, not rejected here.
+    """
+
+    code = INVALID_QUERY
+    http_status = 400
+
+    def __init__(self, value: object) -> None:
+        super().__init__(
+            message=(
+                f"Invalid search query: {value!r}. "
+                "Query must be a non-empty, non-whitespace string."
+            ),
+            details={"value": value},
+        )
+
+
+class InvalidDateRangeError(DomainError):
+    """Date range params are unparseable, or `published_after > published_before`.
+
+    The same error code covers both bad shape (e.g. `published_after=banana`)
+    and invalid ordering — the client doesn't need to disambiguate.
+    """
+
+    code = INVALID_DATE_RANGE
+    http_status = 400
+
+    def __init__(
+        self,
+        *,
+        published_after: object,
+        published_before: object,
+        reason: str,
+    ) -> None:
+        super().__init__(
+            message=(
+                f"Invalid date range: published_after={published_after!r}, "
+                f"published_before={published_before!r}. {reason}"
+            ),
+            details={
+                "published_after": str(published_after),
+                "published_before": str(published_before),
+                "reason": reason,
+            },
+        )
+
+
 # ── YouTube / infrastructure errors (HTTP 502/503) ─────────────────────────
 
 
@@ -151,17 +248,24 @@ class YouTubeParseError(DomainError):
 
 __all__ = [
     "INTERNAL_ERROR",
+    "INVALID_CHANNEL",
+    "INVALID_DATE_RANGE",
     "INVALID_LANGUAGE",
     "INVALID_PAGE",
+    "INVALID_QUERY",
     "INVALID_REGION",
     "YOUTUBE_API_KEY_MISSING",
     "YOUTUBE_NETWORK_ERROR",
     "YOUTUBE_PARSE_ERROR",
     "YOUTUBE_QUOTA_EXCEEDED",
     "DomainError",
+    "InvalidChannelError",
+    "InvalidDateRangeError",
     "InvalidLanguageError",
     "InvalidPageError",
+    "InvalidQueryError",
     "InvalidRegionError",
+    "InvalidTopicError",
     "YouTubeApiKeyMissingError",
     "YouTubeNetworkError",
     "YouTubeParseError",

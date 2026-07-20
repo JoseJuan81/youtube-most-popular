@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from youtube_trending.domain.models import Video
+    from youtube_trending.domain.models import Channel, Video
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,11 @@ class TrendingListResult:
     """Result of a list-trending-videos use case."""
 
     videos: tuple[Video, ...]
-    region: str
+    # Total items in the universe after sorting/filtering but before pagination.
+    # Lets the API layer compute `total_pages` without re-deriving the universe.
+    total: int
+    # `None` means "global" trending (no region filter applied).
+    region: str | None
     language: str
     fetched_at: datetime
     cache_ttl_seconds: int
@@ -33,8 +37,27 @@ class CacheRefreshResult:
 
     items_refreshed: int
     fetched_at: datetime
-    region: str
+    # `None` means global trending (no region filter applied).
+    region: str | None
     language: str
 
 
-__all__ = ["CacheRefreshResult", "TrendingListResult"]
+@dataclass(frozen=True, slots=True)
+class ChannelListResult:
+    """Result of a search-channels use case.
+
+    Mirrors `TrendingListResult` but for channels. Carries the search query
+    as `query` so the API layer can echo it back in the response metadata.
+    """
+
+    channels: tuple[Channel, ...]
+    total: int
+    region: str | None
+    language: str
+    fetched_at: datetime
+    cache_ttl_seconds: int
+    query: str
+    source: str = "youtube_data_api_v3"
+
+
+__all__ = ["CacheRefreshResult", "ChannelListResult", "TrendingListResult"]

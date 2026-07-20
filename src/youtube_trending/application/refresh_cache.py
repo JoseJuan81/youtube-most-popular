@@ -9,6 +9,7 @@ from __future__ import annotations
 from youtube_trending.application.result import CacheRefreshResult
 from youtube_trending.domain.models import (
     CachedVideos,
+    Region,
     parse_language,
     parse_region,
 )
@@ -30,7 +31,6 @@ class RefreshCache:
         logger: Logger,
         cache_ttl_seconds: int,
         youtube_fetch_pages: int,
-        youtube_region: str,
         youtube_language: str,
     ) -> None:
         self._repo = repo
@@ -39,7 +39,6 @@ class RefreshCache:
         self._logger = logger
         self._cache_ttl_seconds = cache_ttl_seconds
         self._max_videos = youtube_fetch_pages * 50
-        self._default_region = youtube_region
         self._default_language = youtube_language
 
     async def __call__(
@@ -47,7 +46,9 @@ class RefreshCache:
         region: str | None,
         language: str | None,
     ) -> CacheRefreshResult:
-        region_typed = parse_region(region) if region else parse_region(self._default_region)
+        region_typed: Region | None = (
+            None if not region else parse_region(region)
+        )
         language_typed = (
             parse_language(language) if language else parse_language(self._default_language)
         )
@@ -65,8 +66,10 @@ class RefreshCache:
             max_videos=self._max_videos,
         )
         fetched_at = self._clock.now()
+        # Match the list use case's cache key scheme so both share the same bucket.
+        region_part = region_typed if region_typed is not None else "GLOBAL"
         self._cache.set(
-            f"trending:{region_typed}:{language_typed}",
+            f"trending:{region_part}:{language_typed}",
             CachedVideos(
                 videos=tuple(fetched),
                 fetched_at=fetched_at,

@@ -13,7 +13,7 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from youtube_trending.domain.models import CachedVideos
+    from youtube_trending.ports.cache import CacheValue
 
 
 class MemoryCacheAdapter:
@@ -28,10 +28,10 @@ class MemoryCacheAdapter:
             msg = f"max_size must be >= 1, got {max_size}"
             raise ValueError(msg)
         self._max_size = max_size
-        self._store: OrderedDict[str, CachedVideos] = OrderedDict()
+        self._store: OrderedDict[str, CacheValue] = OrderedDict()
         self._lock = threading.Lock()
 
-    def get(self, key: str) -> CachedVideos | None:
+    def get(self, key: str) -> CacheValue | None:
         with self._lock:
             entry = self._store.get(key)
             if entry is not None:
@@ -39,7 +39,7 @@ class MemoryCacheAdapter:
                 self._store.move_to_end(key)
             return entry
 
-    def set(self, key: str, value: CachedVideos) -> None:
+    def set(self, key: str, value: CacheValue) -> None:
         with self._lock:
             if key in self._store:
                 self._store.move_to_end(key)
