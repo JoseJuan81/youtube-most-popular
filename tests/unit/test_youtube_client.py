@@ -97,7 +97,7 @@ async def test_request_includes_required_params(
     assert route.called
     request = route.calls[0].request
     params = dict(request.url.params)
-    assert params["part"] == "snippet,statistics"
+    assert params["part"] == "snippet,statistics,contentDetails"
     assert params["chart"] == "mostPopular"
     assert params["regionCode"] == "US"
     assert params["relevanceLanguage"] == "en"
@@ -120,9 +120,7 @@ async def test_paginates_with_next_page_token(
                     "channelId": "UC_x",
                     "title": "page 2",
                     "channelTitle": "ch",
-                    "thumbnails": {
-                        "default": {"url": "https://x/d.jpg", "width": 1, "height": 1}
-                    },
+                    "thumbnails": {"default": {"url": "https://x/d.jpg", "width": 1, "height": 1}},
                 },
                 "statistics": {"viewCount": "10"},
             }
@@ -177,9 +175,7 @@ async def test_respects_youtube_fetch_pages_limit(
     monkeypatch.setenv("YOUTUBE_API_KEY", "test-key")
     monkeypatch.setenv("YOUTUBE_FETCH_PAGES", "1")
     settings = Settings()
-    adapter = YouTubeHttpAdapter(
-        client=http_client, settings=settings, logger=fake_logger
-    )
+    adapter = YouTubeHttpAdapter(client=http_client, settings=settings, logger=fake_logger)
 
     with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
         route = mock.get("/videos").respond(200, json=youtube_trending_response)
@@ -261,3 +257,147 @@ async def test_unparseable_items_raise_parse_error(
         mock.get("/videos").respond(200, json={"kind": "youtube#videoListResponse"})
         with pytest.raises(YouTubeParseError, match="'items' is missing"):
             await adapter.fetch_trending(Region("US"), Language("en"), 5)
+
+
+# ── fetch_search: two-step flow ────────────────────────────────────────────
+# search.list omits statistics, so the adapter follows up with
+# `videos.list?part=statistics&id=...` to populate view_count.
+
+_CHANNEL_ID = "UC" + "x" * 22  # 24 chars, valid channel id shape
+
+
+def _build_search_item(*, video_id: str) -> dict[str, Any]:
+    return {
+        "id": {"kind": "youtube#video", "videoId": video_id},
+        "snippet": {
+            "title": "A video",
+            "channelId": _CHANNEL_ID,
+            "channelTitle": "Channel",
+            "publishedAt": "2024-05-01T10:00:00Z",
+            "thumbnails": {"high": {"url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"}},
+        },
+    }
+
+
+def _build_statistics_response(view_counts: dict[str, int]) -> dict[str, Any]:
+    return {
+        "items": [
+            {"id": vid, "statistics": {"viewCount": str(c)}} for vid, c in view_counts.items()
+        ]
+    }
+
+
+async def test_fetch_search_calls_search_list_then_statistics(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    search_payload = {
+        "items": [_build_search_item(video_id="vid1"), _build_search_item(video_id="vid2")]
+    }
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        search_route = mock.get("/search").respond(200, json=search_payload)
+        stats_route = mock.get("/videos").respond(
+            200, json=_build_statistics_response({"vid1": 100, "vid2": 200})
+        )
+        await adapter.fetch_search("pilates", None, Language("es"), 10)
+
+    assert search_route.called
+    assert stats_route.called
+    search_params = dict(search_route.calls[0].request.url.params)
+    assert search_params["q"] == "pilates"
+    assert search_params["part"] == "snippet"
+    stats_params = dict(stats_route.calls[0].request.url.params)
+    assert stats_params["part"] == "statistics"
+    assert set(stats_params["id"].split(",")) == {"vid1", "vid2"}
+
+
+async def test_fetch_search_merges_view_counts_into_videos(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    search_payload = {
+        "items": [_build_search_item(video_id="vid1"), _build_search_item(video_id="vid2")]
+    }
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        mock.get("/search").respond(200, json=search_payload)
+        mock.get("/videos").respond(
+            200, json=_build_statistics_response({"vid1": 1_234, "vid2": 5_678})
+        )
+        result = await adapter.fetch_search("pilates", None, Language("es"), 10)
+
+    assert {str(v.id): v.view_count for v in result} == {"vid1": 1_234, "vid2": 5_678}
+
+
+async def test_fetch_search_missing_stats_id_falls_back_to_zero(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    """Stats response omits the id → view_count falls back to 0."""
+    search_payload = {"items": [_build_search_item(video_id="vid1")]}
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        mock.get("/search").respond(200, json=search_payload)
+        mock.get("/videos").respond(200, json={"items": []})
+        result = await adapter.fetch_search("pilates", None, Language("es"), 10)
+
+    assert len(result) == 1
+    assert result[0].view_count == 0
+
+
+async def test_fetch_search_skips_statistics_call_when_no_results(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    """Empty search result → no follow-up call (no ids to look up)."""
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        search_route = mock.get("/search").respond(200, json={"items": []})
+        result = await adapter.fetch_search("nothingmatches", None, Language("es"), 10)
+
+    assert result == []
+    assert search_route.called
+    # No `/videos` route registered → any call would raise. Confirms the
+    # adapter short-circuits when there are no ids to enrich.
+
+
+async def test_fetch_search_propagates_quota_error_from_statistics(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    body = {
+        "error": {
+            "code": 403,
+            "message": "Quota exceeded",
+            "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}],
+        }
+    }
+    search_payload = {"items": [_build_search_item(video_id="vid1")]}
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        mock.get("/search").respond(200, json=search_payload)
+        mock.get("/videos").respond(403, json=body)
+        with pytest.raises(YouTubeQuotaExceededError):
+            await adapter.fetch_search("pilates", None, Language("es"), 10)
+
+
+async def test_fetch_search_propagates_network_error_from_statistics(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    search_payload = {"items": [_build_search_item(video_id="vid1")]}
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        mock.get("/search").respond(200, json=search_payload)
+        mock.get("/videos").mock(side_effect=httpx.ConnectError("boom"))
+        with pytest.raises(YouTubeNetworkError, match="boom"):
+            await adapter.fetch_search("pilates", None, Language("es"), 10)
+
+
+async def test_fetch_search_with_max_videos_zero_returns_empty(adapter: YouTubeHttpAdapter) -> None:
+    assert await adapter.fetch_search("pilates", None, Language("es"), 0) == []
+
+
+async def test_fetch_search_uses_single_batch_for_25_ids(
+    adapter: YouTubeHttpAdapter,
+) -> None:
+    """All ids go in one call — search.list returns ≤50 per page."""
+    search_payload = {"items": [_build_search_item(video_id=f"vid{i:02d}") for i in range(25)]}
+    stats_payload = _build_statistics_response({f"vid{i:02d}": 100 for i in range(25)})
+    with respx.mock(base_url=YOUTUBE_API_BASE) as mock:
+        mock.get("/search").respond(200, json=search_payload)
+        stats_route = mock.get("/videos").respond(200, json=stats_payload)
+        result = await adapter.fetch_search("pilates", None, Language("es"), 25)
+
+    assert len(result) == 25
+    assert all(v.view_count == 100 for v in result)
+    assert stats_route.call_count == 1
