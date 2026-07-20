@@ -13,8 +13,12 @@ from typing import TYPE_CHECKING, cast
 from fastapi import Request
 
 if TYPE_CHECKING:
+    from youtube_trending.application.get_channel_stats import GetChannelStats
     from youtube_trending.application.list_trending_videos import ListTrendingVideos
     from youtube_trending.application.refresh_cache import RefreshCache
+    from youtube_trending.application.score_niche import ScoreNiche
+    from youtube_trending.application.search_channels import SearchChannels
+    from youtube_trending.application.search_videos import SearchVideos
     from youtube_trending.config import Settings
     from youtube_trending.ports.cache import Cache
     from youtube_trending.ports.clock import Clock
@@ -50,12 +54,32 @@ def get_refresh_cache_uc(request: Request) -> RefreshCache:
     return cast("RefreshCache", request.app.state.refresh_cache_uc)
 
 
+def get_search_videos_uc(request: Request) -> SearchVideos:
+    return cast("SearchVideos", request.app.state.search_videos_uc)
+
+
+def get_search_channels_uc(request: Request) -> SearchChannels:
+    return cast("SearchChannels", request.app.state.search_channels_uc)
+
+
+def get_channel_stats_uc(request: Request) -> GetChannelStats:
+    return cast("GetChannelStats", request.app.state.channel_stats_uc)
+
+
+def get_score_niche_uc(request: Request) -> ScoreNiche:
+    return cast("ScoreNiche", request.app.state.score_niche_uc)
+
+
 __all__ = [
     "get_cache",
+    "get_channel_stats_uc",
     "get_clock",
     "get_list_videos_uc",
     "get_logger",
     "get_refresh_cache_uc",
+    "get_score_niche_uc",
+    "get_search_channels_uc",
+    "get_search_videos_uc",
     "get_settings",
     "get_video_repo",
 ]

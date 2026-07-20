@@ -22,12 +22,30 @@ from youtube_trending.adapters.logger.structlog_logger import (
 )
 from youtube_trending.adapters.youtube.client import YouTubeHttpAdapter
 from youtube_trending.api.error_handlers import register_error_handlers
-from youtube_trending.api.routes import cache_router, health_router, videos_router
-from youtube_trending.application import ListTrendingVideos, RefreshCache
+from youtube_trending.api.routes import (
+    cache_router,
+    channel_stats_router,
+    channels_router,
+    health_router,
+    niches_router,
+    search_router,
+    videos_router,
+)
+from youtube_trending.application import (
+    GetChannelStats,
+    ListTrendingVideos,
+    RefreshCache,
+    ScoreNiche,
+    SearchChannels,
+    SearchVideos,
+)
 from youtube_trending.config import Settings, get_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+# Cap channel search results to one YouTube `search.list` page (≤50).
+_CHANNEL_MAX_RESULTS: int = 50
 
 
 def create_app(
@@ -75,7 +93,6 @@ def create_app(
                 logger=logger,
                 cache_ttl_seconds=cfg.cache_ttl_seconds,
                 youtube_fetch_pages=cfg.youtube_fetch_pages,
-                youtube_region=cfg.youtube_region,
                 youtube_language=cfg.youtube_language,
             )
             app.state.refresh_cache_uc = RefreshCache(
@@ -85,7 +102,38 @@ def create_app(
                 logger=logger,
                 cache_ttl_seconds=cfg.cache_ttl_seconds,
                 youtube_fetch_pages=cfg.youtube_fetch_pages,
-                youtube_region=cfg.youtube_region,
+                youtube_language=cfg.youtube_language,
+            )
+            app.state.search_videos_uc = SearchVideos(
+                repo=repo,
+                cache=cache,
+                clock=clock,
+                logger=logger,
+                cache_ttl_seconds=cfg.youtube_search_ttl_seconds,
+                youtube_fetch_pages=cfg.youtube_fetch_pages,
+                youtube_language=cfg.youtube_language,
+            )
+            app.state.search_channels_uc = SearchChannels(
+                repo=repo,
+                cache=cache,
+                clock=clock,
+                logger=logger,
+                cache_ttl_seconds=cfg.youtube_search_ttl_seconds,
+                max_results=_CHANNEL_MAX_RESULTS,
+                youtube_language=cfg.youtube_language,
+            )
+            app.state.channel_stats_uc = GetChannelStats(
+                repo=repo,
+                cache=cache,
+                clock=clock,
+                logger=logger,
+                cache_ttl_seconds=24 * 60 * 60,
+            )
+            app.state.score_niche_uc = ScoreNiche(
+                repo=repo,
+                cache=cache,
+                clock=clock,
+                logger=logger,
                 youtube_language=cfg.youtube_language,
             )
             yield
@@ -118,6 +166,10 @@ def create_app(
     api_prefix = "/api/v1"
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(videos_router, prefix=api_prefix)
+    app.include_router(search_router, prefix=api_prefix)
+    app.include_router(channels_router, prefix=api_prefix)
+    app.include_router(channel_stats_router, prefix=api_prefix)
+    app.include_router(niches_router, prefix=api_prefix)
     app.include_router(cache_router, prefix=api_prefix)
 
     return app
