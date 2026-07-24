@@ -1,58 +1,50 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
-  import { DURATION_OPTIONS, SORT_OPTIONS, TOPIC_OPTIONS } from '$lib/types';
+  import {
+    DATE_OPTIONS,
+    DURATION_OPTIONS,
+    LANGUAGE_OPTIONS,
+    REGION_OPTIONS,
+    SORT_OPTIONS,
+    TOPIC_OPTIONS,
+  } from '$lib/types';
   import type { AvailableChannel, Mode } from '$stores/videos';
 
+  // The drawer reads from `draft*` props (a snapshot of `state.draft`) and
+  // dispatches through `onDraft*Change` setters that only mutate the draft.
+  // "Aplicar" invokes `onApply`, which commits the draft to `state` and calls
+  // `load()` exactly once. "Limpiar todo" invokes `onResetDraft`, which resets
+  // the draft in-place (no API call).
   interface Props {
     open: boolean;
-    region: Region | '';
-    language: Language;
-    sortBy: SortBy;
-    channelFilter: ChannelId | null;
-    channelId: ChannelId | null;
-    videoDuration: VideoDuration;
-    topicId: string;
-    datePreset: DatePreset;
-    customAfter?: string;
-    customBefore?: string;
+    draftRegion: Region | '';
+    draftLanguage: Language;
+    draftSortBy: SortBy;
+    draftChannelFilter: ChannelId | null;
+    draftChannelId: ChannelId | null;
+    draftVideoDuration: VideoDuration;
+    draftTopicId: string;
+    draftDatePreset: DatePreset;
+    draftCustomAfter?: string;
+    draftCustomBefore?: string;
     mode: Mode;
     view: 'videos' | 'channels' | 'niches';
     availableChannels: AvailableChannel[];
     onClose: () => void;
-    onRegionChange: (next: Region | '') => void;
-    onLanguageChange: (next: Language) => void;
-    onSortChange: (next: SortBy) => void;
-    onChannelChange: (next: ChannelId | null) => void;
-    onChannelIdChange: (next: ChannelId | null) => void;
-    onVideoDurationChange: (next: VideoDuration) => void;
-    onTopicChange: (next: string) => void;
-    onDateChange: (preset: DatePreset, after?: string, before?: string) => void;
-    onReset: () => void;
+    onDraftRegionChange: (next: Region | '') => void;
+    onDraftLanguageChange: (next: Language) => void;
+    onDraftSortChange: (next: SortBy) => void;
+    onDraftChannelChange: (next: ChannelId | null) => void;
+    onDraftChannelIdChange: (next: ChannelId | null) => void;
+    onDraftVideoDurationChange: (next: VideoDuration) => void;
+    onDraftTopicChange: (next: string) => void;
+    onDraftDateChange: (preset: DatePreset, after?: string, before?: string) => void;
+    onApply: () => void;
+    onResetDraft: () => void;
   }
 
   const p: Props = $props();
-
-  const REGIONS = [
-    { code: '', label: 'Global' },
-    { code: 'ES', label: 'España' },
-    { code: 'US', label: 'Estados Unidos' },
-    { code: 'MX', label: 'México' },
-  ] as { code: Region | ''; label: string }[];
-
-  const LANGUAGES = [
-    { code: 'es', label: 'Español' },
-    { code: 'en', label: 'English' },
-  ] as { code: Language; label: string }[];
-
-  const DATES: { value: DatePreset; label: string }[] = [
-    { value: 'any', label: 'Cualquier fecha' },
-    { value: 'today', label: 'Hoy' },
-    { value: 'week', label: 'Semana' },
-    { value: 'month', label: 'Mes' },
-    { value: 'year', label: 'Año' },
-    { value: 'custom', label: 'Personalizado' },
-  ];
 
   let channelInput = $state('');
   let channelError = $state('');
@@ -62,7 +54,7 @@
     const value = raw.trim();
     if (!value) {
       channelError = '';
-      p.onChannelIdChange(null);
+      p.onDraftChannelIdChange(null);
       return;
     }
     if (!/^UC[A-Za-z0-9_-]{22}$/.test(value)) {
@@ -70,7 +62,7 @@
       return;
     }
     channelError = '';
-    p.onChannelIdChange(value as ChannelId);
+    p.onDraftChannelIdChange(value as ChannelId);
   };
 
   const scheduleChannel = (value: string) => {
@@ -87,6 +79,11 @@
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();
+  };
+
+  const apply = () => {
+    void p.onApply();
+    close();
   };
 </script>
 
@@ -124,8 +121,8 @@
             Tema
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.topicId}
-              onchange={(e) => p.onTopicChange(e.currentTarget.value)}
+              value={p.draftTopicId}
+              onchange={(e) => p.onDraftTopicChange(e.currentTarget.value)}
             >
               {#each TOPIC_OPTIONS as o}
                 <option value={o.value}>{o.label}</option>
@@ -140,11 +137,11 @@
             Región
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.region}
-              onchange={(e) => p.onRegionChange(e.currentTarget.value as Region | '')}
+              value={p.draftRegion}
+              onchange={(e) => p.onDraftRegionChange(e.currentTarget.value as Region | '')}
             >
-              {#each REGIONS as r}
-                <option value={r.code}>{r.label}</option>
+              {#each REGION_OPTIONS as r}
+                <option value={r.value}>{r.label}</option>
               {/each}
             </select>
           </label>
@@ -152,11 +149,11 @@
             Idioma
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.language}
-              onchange={(e) => p.onLanguageChange(e.currentTarget.value as Language)}
+              value={p.draftLanguage}
+              onchange={(e) => p.onDraftLanguageChange(e.currentTarget.value as Language)}
             >
-              {#each LANGUAGES as l}
-                <option value={l.code}>{l.label}</option>
+              {#each LANGUAGE_OPTIONS as l}
+                <option value={l.value}>{l.label}</option>
               {/each}
             </select>
           </label>
@@ -164,29 +161,14 @@
             Orden
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.sortBy}
-              onchange={(e) => p.onSortChange(e.currentTarget.value as SortBy)}
+              value={p.draftSortBy}
+              onchange={(e) => p.onDraftSortChange(e.currentTarget.value as SortBy)}
             >
               {#each SORT_OPTIONS as o}
                 <option value={o.value}>{o.label}</option>
               {/each}
             </select>
           </label>
-          {#if p.mode === 'trending'}
-              <label class="block text-xs text-apple-text-2">
-                Canal
-                <select
-                  class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-                  value={p.channelFilter ?? ''}
-                  onchange={(e) => p.onChannelChange((e.currentTarget.value || null) as ChannelId | null)}
-                >
-                  <option value="">Todos los canales</option>
-                  {#each p.availableChannels as ch}
-                    <option value={ch.id}>{ch.title}</option>
-                  {/each}
-                </select>
-              </label>
-            {/if}
         </section>
 
         {#if (p.view as string) !== 'channels'}
@@ -198,24 +180,24 @@
               Periodo
               <select
                 class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-                value={p.datePreset}
-                onchange={(e) => p.onDateChange(e.currentTarget.value as DatePreset, p.customAfter, p.customBefore)}
+                value={p.draftDatePreset}
+                onchange={(e) => p.onDraftDateChange(e.currentTarget.value as DatePreset, p.draftCustomAfter, p.draftCustomBefore)}
               >
-                {#each DATES as o}
+                {#each DATE_OPTIONS as o}
                   <option value={o.value}>{o.label}</option>
                 {/each}
               </select>
             </label>
 
-            {#if p.datePreset === 'custom'}
+            {#if p.draftDatePreset === 'custom'}
               <div class="grid grid-cols-2 gap-3">
                 <label class="block text-xs text-apple-text-2">
                   Desde
                   <input
                     type="date"
                     class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-                    value={p.customAfter ?? ''}
-                    onchange={(e) => p.onDateChange('custom', e.currentTarget.value, p.customBefore)}
+                    value={p.draftCustomAfter ?? ''}
+                    onchange={(e) => p.onDraftDateChange('custom', e.currentTarget.value, p.draftCustomBefore)}
                   />
                 </label>
                 <label class="block text-xs text-apple-text-2">
@@ -223,8 +205,8 @@
                   <input
                     type="date"
                     class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-                    value={p.customBefore ?? ''}
-                    onchange={(e) => p.onDateChange('custom', p.customAfter, e.currentTarget.value)}
+                    value={p.draftCustomBefore ?? ''}
+                    onchange={(e) => p.onDraftDateChange('custom', p.draftCustomAfter, e.currentTarget.value)}
                   />
                 </label>
               </div>
@@ -234,8 +216,8 @@
               Duración
               <select
                 class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-                value={p.videoDuration}
-                onchange={(e) => p.onVideoDurationChange(e.currentTarget.value as VideoDuration)}
+                value={p.draftVideoDuration}
+                onchange={(e) => p.onDraftVideoDurationChange(e.currentTarget.value as VideoDuration)}
               >
                 {#each DURATION_OPTIONS as o}
                   <option value={o.value}>{o.label}</option>
@@ -265,14 +247,14 @@
     <footer class="flex items-center justify-between gap-3 border-t border-apple-border bg-apple-bg/60 px-5 py-3">
       <button
         class="min-h-10 rounded-apple px-3 text-sm font-medium text-apple-text-2 hover:text-apple-text focus:outline-none focus-visible:ring-2 focus-visible:ring-apple-accent"
-        onclick={p.onReset}
+        onclick={p.onResetDraft}
         type="button"
       >
         Limpiar todo
       </button>
       <button
         class="min-h-10 rounded-apple bg-apple-accent px-4 text-sm font-medium text-white shadow-apple-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-apple-accent"
-        onclick={close}
+        onclick={apply}
         type="button"
       >
         Aplicar

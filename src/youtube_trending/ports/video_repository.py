@@ -132,6 +132,7 @@ class VideoRepository(Protocol):
         max_results: int,
         *,
         topic_id: str | None = None,
+        order: str | None = None,
     ) -> list[Channel]:
         """Fetch up to `max_results` channels matching a keyword search.
 

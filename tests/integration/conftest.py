@@ -100,6 +100,7 @@ class FakeVideoRepository:
         self.channel_search_calls: list[tuple[str, Region, Language, int]] = []
         # topic_id params from `fetch_channels` — same trick as above.
         self.channel_search_topic_calls: list[str | None] = []
+        self.channel_search_order_calls: list[str | None] = []
         self.channel_stats_calls: list[tuple[ChannelId, ...]] = []
         self.scoring_calls: list[tuple[str, Region | None, Language, int]] = []
 
@@ -144,9 +145,11 @@ class FakeVideoRepository:
         max_results: int,
         *,
         topic_id: str | None = None,
+        order: str | None = None,
     ) -> list[Channel]:
         self.channel_search_calls.append((query, region, language, max_results))
         self.channel_search_topic_calls.append(topic_id)
+        self.channel_search_order_calls.append(order)
         return list(self.channels[:max_results])
 
     async def fetch_channel_stats(self, ids: list[ChannelId]) -> list[ChannelStats]:
@@ -210,9 +213,14 @@ class FakeVideoRepository:
 
     @staticmethod
     def _default_channels() -> tuple[Channel, ...]:
+        # Channel ids MUST match the ones the default videos carry
+        # (`SAMPLE_CHANNEL_IDS`) so enrichment flows like the niche-score
+        # `channel_stats` lookup can resolve them. Without this alignment
+        # the fake would return nothing for any query whose videos and
+        # channels share a sample set, hiding wiring bugs.
         return tuple(
             Channel(
-                id=ChannelId(_make_channel_id(f"ch_{s.id}")),
+                id=ChannelId(SAMPLE_CHANNEL_IDS[s.id]),
                 title=f"channel_{s.id}",
                 description=f"description for {s.id}",
                 thumbnail=Thumbnail(

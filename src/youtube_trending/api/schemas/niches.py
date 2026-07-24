@@ -44,6 +44,14 @@ class NicheScoreResponse(BaseModel):
     total_results_youtube: int = Field(ge=0)
     score: int = Field(ge=0, le=100)
     verdict: Literal["EXPLOITABLE", "PROMISING", "CROWDED", "DEAD"]
+    # Flat mirrors of `components.*` — exposed at the root because the web
+    # client renders the three sub-scores directly on the card. Keeping
+    # `components` too so API consumers that prefer nested access still
+    # have it. Both shapes carry the same numbers; the mapper in
+    # `routes/niches.py` is the single source of truth.
+    demand: float = Field(ge=0, le=100)
+    supply_weakness: float = Field(ge=0, le=100)
+    monetization_potential: float = Field(ge=0, le=100)
     components: ComponentsSchema
     top_channels: list[TopChannelSchema]
     top_video_stats: TopVideoStatsSchema

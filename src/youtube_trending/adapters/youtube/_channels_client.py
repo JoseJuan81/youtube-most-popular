@@ -52,11 +52,17 @@ async def fetch_channels(
     logger: Logger,
     request_fn: RequestFn,
     topic_id: str | None = None,
+    order: str | None = None,
 ) -> list[Channel]:
-    """Two-step channel search (mirrors `fetch_search`)."""
+    """Two-step channel search (mirrors `fetch_search`).
+
+    An empty `query` is treated as "popular channels" — the request uses a
+    single space as the `q` value (YouTube requires `q` to be non-empty)
+    and `order=viewCount` so the response is ordered by view count.
+    """
     if not settings.youtube_api_key:
         raise YouTubeApiKeyMissingError()
-    if max_results < 1 or not query:
+    if max_results < 1:
         return []
 
     requested = min(max_results, PER_PAGE)
@@ -67,6 +73,7 @@ async def fetch_channels(
         language=language,
         max_results=requested,
         topic_id=topic_id,
+        order=order,
     )
 
     payload = await _fetch_channel_search_page(
@@ -77,6 +84,7 @@ async def fetch_channels(
         settings=settings,
         request_fn=request_fn,
         topic_id=topic_id,
+        order=order,
     )
     try:
         channels = parse_channel_search_response(payload)
@@ -118,11 +126,16 @@ async def _fetch_channel_search_page(
     settings: Settings,
     request_fn: RequestFn,
     topic_id: str | None,
+    order: str | None,
 ) -> dict[str, Any]:
+    # YouTube's `search.list` rejects an empty `q`. Use a single space as a
+    # canonical "no specific term" sentinel so empty queries still return a
+    # list (and respect `order=viewCount` for the popular-channels mode).
+    q_value = query if query.strip() else " "
     params: dict[str, str | int] = {
         "part": "snippet",
         "type": "channel",
-        "q": query,
+        "q": q_value,
         "maxResults": max_results,
         "relevanceLanguage": language,
         **base_params(settings.youtube_api_key),
@@ -131,6 +144,8 @@ async def _fetch_channel_search_page(
         params["regionCode"] = region
     if topic_id:
         params["topicId"] = topic_id
+    if order:
+        params["order"] = order
     return await request_fn(SEARCH_PATH, params)
 
 

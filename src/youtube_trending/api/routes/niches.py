@@ -36,6 +36,12 @@ def _to_response(score: NicheScore) -> NicheScoreResponse:
         total_results_youtube=score.total_results_youtube,
         score=score.score,
         verdict=score.verdict,
+        # Flat mirrors of `components.*` — see `NicheScoreResponse` for the
+        # rationale. Same numbers, surfaced at the root so the web client
+        # doesn't have to drill into a nested object.
+        demand=score.components.demand,
+        supply_weakness=score.components.supply_weakness,
+        monetization_potential=score.components.monetization_potential,
         components=ComponentsSchema(
             demand=score.components.demand,
             supply_weakness=score.components.supply_weakness,

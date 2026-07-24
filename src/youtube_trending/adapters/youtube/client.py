@@ -167,6 +167,7 @@ class YouTubeHttpAdapter:
         max_results: int,
         *,
         topic_id: str | None = None,
+        order: str | None = None,
     ) -> list[Channel]:
         """Delegate to `_channels_client.fetch_channels`.
 
@@ -178,6 +179,7 @@ class YouTubeHttpAdapter:
             language=language,
             max_results=max_results,
             topic_id=topic_id,
+            order=order,
             settings=self._settings,
             logger=self._logger,
             request_fn=self._request,
@@ -230,10 +232,17 @@ class YouTubeHttpAdapter:
         language: Language,
         page_token: str | None,
     ) -> dict[str, Any]:
+        # Note: `videos.list?chart=mostPopular` does NOT accept
+        # `relevanceLanguage` (that is a `search.list` parameter and YouTube
+        # silently ignores it here, which used to surface English videos no
+        # matter what language the user picked). Language filtering for
+        # trending happens AFTER the fetch, in the `ListTrendingVideos` use
+        # case, using `snippet.defaultAudioLanguage`. The `language` param
+        # stays on the signature so the upstream `fetch_trending` contract
+        # is unchanged for callers that might still want to log it.
         params: dict[str, str | int] = {
             "part": "snippet,statistics,contentDetails",
             "chart": "mostPopular",
-            "relevanceLanguage": language,
             "maxResults": PER_PAGE,
             **base_params(self._settings.youtube_api_key),
         }

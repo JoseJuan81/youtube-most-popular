@@ -162,6 +162,11 @@ class Video:
     published_at: datetime
     thumbnail: Thumbnail
     duration_seconds: int | None = None
+    # ISO 639-1 (or short BCP-47) code from `snippet.defaultAudioLanguage`.
+    # `None` for videos that never had the field populated by the uploader;
+    # the trending-language post-filter treats those as "unknown" rather than
+    # as a hard exclude.
+    default_audio_language: str | None = None
 
     @property
     def video_url(self) -> str:

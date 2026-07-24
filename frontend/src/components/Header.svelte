@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from '@lucide/svelte';
   import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
+  import { activeFilterChips } from '$lib/activeFilters';
   import type { AvailableChannel, Mode } from '$stores/videos';
 
   export type AppView = 'videos' | 'channels' | 'niches';
@@ -39,13 +40,19 @@
   const p: Props = $props();
 
   const activeFilters = $derived(
-    (p.region ? 1 : 0) +
-      (p.language !== 'es' ? 1 : 0) +
-      (p.sortBy !== 'published_desc' ? 1 : 0) +
-      (p.mode === 'search' && p.datePreset !== 'any' ? 1 : 0) +
-      (p.mode === 'search' && p.videoDuration !== 'any' ? 1 : 0) +
-      (p.mode === 'search' && p.channelId ? 1 : 0) +
-      (p.view === 'channels' && p.topicId ? 1 : 0)
+    activeFilterChips({
+      view: p.view,
+      mode: p.mode,
+      region: p.region,
+      language: p.language,
+      sortBy: p.sortBy,
+      videoDuration: p.videoDuration,
+      datePreset: p.datePreset,
+      channelId: p.channelId,
+      channelFilter: p.channelFilter,
+      topicId: p.topicId,
+      availableChannels: p.availableChannels,
+    }).length
   );
 
   const title = $derived(
@@ -111,7 +118,7 @@
             value={p.query}
             placeholder={p.view === 'channels' ? 'Busca canales o creadores…' : 'Busca una idea o tema…'}
             oninput={(e) => p.onQueryChange(e.currentTarget.value)}
-            class="min-w-0 flex-1 bg-transparent px-2 text-sm text-apple-text outline-none"
+            class="min-w-0 flex-1 bg-transparent px-2 text-sm text-apple-text outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
           {#if p.query}
             <button

@@ -134,6 +134,10 @@ def create_app(
                 cache=cache,
                 clock=clock,
                 logger=logger,
+                # Shared with the /channels/stats endpoint so a niche query
+                # that overlaps with another one (or with the on-demand
+                # channel stats endpoint) hits the same cache bucket.
+                channel_stats_uc=app.state.channel_stats_uc,
                 youtube_language=cfg.youtube_language,
             )
             yield

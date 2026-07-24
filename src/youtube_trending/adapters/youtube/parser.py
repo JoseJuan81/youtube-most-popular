@@ -73,6 +73,10 @@ def parse_video_item(item: Any, index: int = 0) -> Video:
 
     thumbnail = _parse_thumbnail(snippet.get("thumbnails"), video_id=video_id)
     duration_seconds = _parse_duration(item.get("contentDetails"))
+    # `defaultAudioLanguage` is the BCP-47 short form (e.g. "en", "zh-CN",
+    # "es-419"). Some videos don't have it set — those get `None` and the
+    # post-filter treats them as unknown rather than as a hard exclude.
+    default_audio_language = _parse_optional_str(snippet.get("defaultAudioLanguage"))
 
     return Video(
         id=VideoId(video_id),
@@ -83,6 +87,7 @@ def parse_video_item(item: Any, index: int = 0) -> Video:
         published_at=published_at,
         thumbnail=thumbnail,
         duration_seconds=duration_seconds,
+        default_audio_language=default_audio_language,
     )
 
 
@@ -94,6 +99,18 @@ def _require_str(d: dict[str, Any], key: str, location: str) -> str:
     if not isinstance(value, str) or not value:
         raise YouTubeParseError(f"{location}.{key} is missing or not a non-empty string")
     return value
+
+
+def _parse_optional_str(raw: Any) -> str | None:
+    """Return `raw` only when it is a non-empty string; else `None`.
+
+    Used for fields like `snippet.defaultAudioLanguage` that the uploader
+    may leave unset. We never raise on these — they're metadata hints, not
+    structural requirements.
+    """
+    if isinstance(raw, str) and raw:
+        return raw
+    return None
 
 
 def _parse_duration(raw: Any) -> int | None:
@@ -254,6 +271,7 @@ def _parse_search_item(item: Any, index: int) -> Video | None:
         view_count=0,  # search.list has no statistics block — see module docstring.
         published_at=published_at,
         thumbnail=thumbnail,
+        default_audio_language=_parse_optional_str(snippet.get("defaultAudioLanguage")),
     )
 
 

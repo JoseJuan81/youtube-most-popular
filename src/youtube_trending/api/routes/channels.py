@@ -35,9 +35,13 @@ router = APIRouter(tags=["channels"])
 @router.get("/channels/search", response_model=ChannelsListResponse)
 async def search_channels(
     q: str = Query(
-        ...,
+        default="",
         max_length=500,
-        description="Topic search string. Empty/whitespace → 400 INVALID_QUERY.",
+        description=(
+            "Topic search string. Empty/whitespace falls back to popular "
+            "channels when no `topic_id` is supplied; otherwise raises "
+            "400 INVALID_QUERY."
+        ),
     ),
     region: str | None = Query(default=None, description="ISO 3166-1 alpha-2 region code."),
     language: str | None = Query(default=None, description="ISO 639-1 language code."),
@@ -57,9 +61,11 @@ async def search_channels(
 ) -> ChannelsListResponse:
     """List channels matching `q` and `topic_id`.
 
-    Empty / whitespace-only queries are rejected with 400 INVALID_QUERY by
-    the use case. Over-long queries are silently truncated before the API
-    call. Malformed topic ids raise 400 INVALID_TOPIC.
+    Empty `q` without a `topic_id` triggers "popular channels" mode: the
+    use case asks YouTube for `search.list?type=channel&order=viewCount`
+    so the channels tab always shows something on first open.
+    Over-long queries are silently truncated before the API call.
+    Malformed topic ids raise 400 INVALID_TOPIC.
     """
     result = await uc(
         query=q,
