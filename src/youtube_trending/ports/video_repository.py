@@ -12,10 +12,10 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from youtube_trending.domain.channel_stats import ChannelStats
     from youtube_trending.domain.models import (
         Channel,
         ChannelId,
-        ChannelStats,
         Language,
         Region,
         Video,
@@ -36,6 +36,8 @@ class VideoRepository(Protocol):
         region: Region | None,
         language: Language,
         max_videos: int,
+        *,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         """Fetch up to `max_videos` trending videos for the given region/language.
 
@@ -49,6 +51,10 @@ class VideoRepository(Protocol):
         max_videos:
             Upper bound on the number of videos to return. Implementations
             may return fewer if the source has fewer trending items.
+        video_category_id:
+            Optional YouTube numeric `videoCategoryId` (e.g. 10=Music,
+            20=Gaming, 24=Entertainment). `None` means no category filter.
+            Distinct from the `/m/...` channel `topicId`.
 
         Raises
         ------
@@ -74,6 +80,8 @@ class VideoRepository(Protocol):
         published_before: datetime | None = None,
         video_duration: str | None = None,
         channel_id: ChannelId | None = None,
+        order: str | None = None,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         """Fetch up to `max_videos` videos matching a keyword search.
 
@@ -110,6 +118,14 @@ class VideoRepository(Protocol):
             `channelId` filter — i.e. "search WITHIN this channel".
             Distinct from any post-fetch channel filter applied by the
             application layer. `None` means no upstream filter.
+        order:
+            Optional YouTube `search.list` `order` value (e.g. `"viewCount"`
+            for most-viewed first). `None` keeps YouTube's default
+            (`relevance`). The use case maps `sort_by=views_desc` to
+            `"viewCount"` so the fetched page is the most-viewed slice.
+        video_category_id:
+            Optional YouTube numeric `videoCategoryId`. `None` means no
+            category filter.
 
         Raises
         ------

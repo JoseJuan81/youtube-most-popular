@@ -162,11 +162,27 @@ class Video:
     published_at: datetime
     thumbnail: Thumbnail
     duration_seconds: int | None = None
+    # Subscriber count of the owning channel, populated post-fetch by the
+    # enrichment step. `None` until enriched (or when the channel hides it).
+    channel_subscriber_count: int | None = None
 
     @property
     def video_url(self) -> str:
         """Canonical watch URL on YouTube."""
         return f"https://www.youtube.com/watch?v={self.id}"
+
+    @property
+    def views_per_subscriber(self) -> float | None:
+        """Views per channel subscriber — the replicability (outlier) signal.
+
+        A high value means a video far outperformed the channel's audience,
+        i.e. a format worth replicating. `None` when the subscriber count is
+        unknown or zero (avoids a misleading division).
+        """
+        subs = self.channel_subscriber_count
+        if not subs or subs <= 0:
+            return None
+        return self.view_count / subs
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,60 +249,15 @@ class CachedChannels:
         return elapsed < self.ttl_seconds
 
 
-# ── Channel stats (Feature 1) ─────────────────────────────────────────────
-
-
-@dataclass(frozen=True, slots=True)
-class ChannelStats:
-    """Full statistics for a single channel.
-
-    Combines `snippet` (title, thumbnail, country) + `statistics`
-    (subscriber / video / view counts) from YouTube's `channels.list`,
-    plus two engagement ratios the niche-discovery UI surfaces.
-
-    `subscriber_count` is `None` when the channel hides it. Other counts
-    come from the API as strings and are coerced to `int`; the parser
-    drops items with unparseable values, so the non-Optional fields are
-    guaranteed populated in practice.
-    """
-
-    id: ChannelId
-    title: str
-    custom_url: str | None
-    thumbnail_url: str
-    subscriber_count: int | None
-    video_count: int
-    view_count: int
-    hidden_subscriber_count: bool
-    created_at: datetime
-    country: str | None
-    # view_count / max(video_count, 1); `None` when video_count == 0.
-    avg_views_per_video: float | None
-    # view_count / max(subscriber_count, 1); `None` when subs hidden.
-    views_per_subscriber: float | None
-
-
-@dataclass(frozen=True, slots=True)
-class CachedChannelStats:
-    """Cache entry for a batch of `ChannelStats` keyed by sorted id set."""
-
-    stats: tuple[ChannelStats, ...]
-    fetched_at: datetime
-    ttl_seconds: int
-
-    def is_fresh(self, now: datetime | None = None) -> bool:
-        reference = now if now is not None else _now_utc()
-        elapsed = (reference - self.fetched_at).total_seconds()
-        return elapsed < self.ttl_seconds
+# ChannelStats / CachedChannelStats now live in `domain.channel_stats`
+# (split out to keep this module under the 300 LOC cap).
 
 
 __all__ = [
-    "CachedChannelStats",
     "CachedChannels",
     "CachedVideos",
     "Channel",
     "ChannelId",
-    "ChannelStats",
     "Language",
     "Region",
     "Thumbnail",

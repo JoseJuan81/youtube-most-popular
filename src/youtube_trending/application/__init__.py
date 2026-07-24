@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from youtube_trending.application._video_filters import (
+    OUTLIER_VIEWS_PER_SUBSCRIBER,
+    VideoFormat,
+)
 from youtube_trending.application.get_channel_stats import GetChannelStats
 from youtube_trending.application.list_trending_videos import (
     ListTrendingVideos,
@@ -19,6 +23,7 @@ from youtube_trending.application.search_channels import SearchChannels
 from youtube_trending.application.search_videos import SearchVideos
 
 __all__ = [
+    "OUTLIER_VIEWS_PER_SUBSCRIBER",
     "CacheRefreshResult",
     "ChannelListResult",
     "GetChannelStats",
@@ -30,4 +35,5 @@ __all__ = [
     "SortBy",
     "TrendingListResult",
     "VideoDuration",
+    "VideoFormat",
 ]

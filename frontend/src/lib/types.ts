@@ -2,12 +2,17 @@ export type VideoId = string & { readonly __brand: 'VideoId' };
 export type ChannelId = string & { readonly __brand: 'ChannelId' };
 export type Region = string & { readonly __brand: 'Region' };
 export type Language = string & { readonly __brand: 'Language' };
-export type SortBy = 'views_desc' | 'published_desc' | 'views_asc' | 'published_asc';
+export type SortBy = 'views_desc' | 'published_desc' | 'views_asc' | 'published_asc' | 'outlier_desc';
 export type DatePreset = 'any' | 'today' | 'week' | 'month' | 'year' | 'custom';
 export type VideoDuration = 'any' | 'short' | 'medium' | 'long';
+export type VideoFormat = 'any' | 'shorts' | 'long_form';
 export const DURATION_OPTIONS: { value: VideoDuration; label: string }[] = [
   { value: 'any', label: 'Cualquier duración' }, { value: 'short', label: 'Cortos (<4 min)' },
   { value: 'medium', label: 'Medios (4-20 min)' }, { value: 'long', label: 'Largos (>20 min)' },
+];
+export const FORMAT_OPTIONS: { value: VideoFormat; label: string }[] = [
+  { value: 'any', label: 'Cualquier formato' }, { value: 'shorts', label: 'Shorts (≤60s)' },
+  { value: 'long_form', label: 'Long-form (>60s)' },
 ];
 export const TOPIC_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Todos los temas' }, { value: '/m/04rlf', label: 'Música' },
@@ -15,11 +20,35 @@ export const TOPIC_OPTIONS: { value: string; label: string }[] = [
   { value: '/m/02jxn', label: 'Entretenimiento' }, { value: '/m/025rk_c', label: 'Estilo de vida' },
   { value: '/m/0kt45', label: 'Sociedad' },
 ];
+// YouTube numeric videoCategoryId values (distinct from the `/m/...` topic ids).
+export const CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Todas las categorías' }, { value: '10', label: 'Música' },
+  { value: '20', label: 'Gaming' }, { value: '24', label: 'Entretenimiento' },
+  { value: '22', label: 'Gente y blogs' }, { value: '23', label: 'Comedia' },
+  { value: '17', label: 'Deportes' }, { value: '25', label: 'Noticias' },
+  { value: '26', label: 'Cómo hacer y estilo' }, { value: '27', label: 'Educación' },
+  { value: '28', label: 'Ciencia y tecnología' }, { value: '1', label: 'Cine y animación' },
+];
+// Minimum-views presets → view_count_min (empty = no floor).
+export const VIEW_MIN_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Sin mínimo' }, { value: '10000', label: '10 mil+' },
+  { value: '100000', label: '100 mil+' }, { value: '500000', label: '500 mil+' },
+  { value: '1000000', label: '1 millón+' },
+];
+// Channel-size presets → [subscriber_min, subscriber_max] (a bound may be undefined).
+export const CHANNEL_SIZE_OPTIONS: { value: string; label: string; min?: number; max?: number }[] = [
+  { value: '', label: 'Cualquier tamaño' },
+  { value: 'lt10k', label: '<10K', max: 9999 },
+  { value: 'lt100k', label: '<100K', max: 99999 },
+  { value: 'lt1m', label: '<1M', max: 999999 },
+  { value: 'gt1m', label: '>1M', min: 1000000 },
+];
 export const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'published_desc', label: 'Más recientes' }, { value: 'views_desc', label: 'Más vistos' },
+  { value: 'outlier_desc', label: 'Outlier / replicables' },
 ];
 export interface Thumbnail { url: string; width: number; height: number }
-export interface Video { id: VideoId; title: string; channel_title: string; channel_id: ChannelId; view_count: number; published_at: string; thumbnail: Thumbnail; duration_seconds?: number }
+export interface Video { id: VideoId; title: string; channel_title: string; channel_id: ChannelId; view_count: number; published_at: string; thumbnail: Thumbnail; duration_seconds?: number; channel_subscriber_count?: number | null; views_per_subscriber?: number | null; is_outlier?: boolean }
 export type NicheVerdict = 'EXPLOITABLE' | 'PROMISING' | 'CROWDED' | 'DEAD';
 export interface NicheChannel { id?: ChannelId; channel_id?: ChannelId; title?: string; channel_title?: string; subscriber_count: number | null; video_count: number | null; view_count?: number | null; avg_views_per_video?: number | null; views_per_subscriber?: number | null }
 export interface NicheScore { query?: string; score: number; verdict: NicheVerdict; demand: number; supply_weakness: number; monetization_potential: number; top_channels: NicheChannel[]; top_video_stats: { median_views: number; median_age_days: number; median_views_per_day: number }; explanation: string }

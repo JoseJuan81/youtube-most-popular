@@ -262,12 +262,10 @@ def test_sort_by_default_is_published_desc() -> None:
 def test_sort_by_published_desc_vs_views_desc() -> None:
     """With videos that have distinct view counts AND distinct publish dates,
     the two sorts must produce different orderings."""
-    from datetime import UTC, datetime, timedelta
+    from datetime import UTC, datetime
 
     from youtube_trending.domain.models import (
         ChannelId,
-        Language,
-        Region,
         Thumbnail,
         Video,
         VideoId,
@@ -338,7 +336,7 @@ def _build_app_with_repo(repo: VideoRepository) -> tuple[FastAPI, TestClient]:
 
 def test_quota_exceeded_returns_503() -> None:
     class _QuotaRepo:
-        async def fetch_trending(self, region, language, max_videos):
+        async def fetch_trending(self, region, language, max_videos, *, video_category_id=None):
             raise YouTubeQuotaExceededError()
 
     app, _client = _build_app_with_repo(_QuotaRepo())
@@ -350,7 +348,7 @@ def test_quota_exceeded_returns_503() -> None:
 
 def test_api_key_missing_returns_503() -> None:
     class _NoKeyRepo:
-        async def fetch_trending(self, region, language, max_videos):
+        async def fetch_trending(self, region, language, max_videos, *, video_category_id=None):
             raise YouTubeApiKeyMissingError()
 
     app, _ = _build_app_with_repo(_NoKeyRepo())
@@ -362,7 +360,7 @@ def test_api_key_missing_returns_503() -> None:
 
 def test_network_error_returns_502() -> None:
     class _NetRepo:
-        async def fetch_trending(self, region, language, max_videos):
+        async def fetch_trending(self, region, language, max_videos, *, video_category_id=None):
             raise YouTubeNetworkError("connection reset")
 
     app, _ = _build_app_with_repo(_NetRepo())
@@ -374,7 +372,7 @@ def test_network_error_returns_502() -> None:
 
 def test_parse_error_returns_502() -> None:
     class _ParseRepo:
-        async def fetch_trending(self, region, language, max_videos):
+        async def fetch_trending(self, region, language, max_videos, *, video_category_id=None):
             raise YouTubeParseError("bad shape")
 
     app, _ = _build_app_with_repo(_ParseRepo())

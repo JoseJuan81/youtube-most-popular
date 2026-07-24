@@ -11,9 +11,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from youtube_trending.domain.channel_stats import CachedChannelStats
     from youtube_trending.domain.models import (
         CachedChannels,
-        CachedChannelStats,
         CachedVideos,
     )
     from youtube_trending.domain.niche import CachedNicheScore

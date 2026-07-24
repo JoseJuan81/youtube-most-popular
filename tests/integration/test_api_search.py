@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -353,6 +351,8 @@ def test_search_quota_exceeded_returns_503() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             from youtube_trending.domain.errors import YouTubeQuotaExceededError
 
@@ -381,6 +381,8 @@ def test_search_api_key_missing_returns_503() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             from youtube_trending.domain.errors import YouTubeApiKeyMissingError
 
@@ -409,6 +411,8 @@ def test_search_network_error_returns_502() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             from youtube_trending.domain.errors import YouTubeNetworkError
 
@@ -437,6 +441,8 @@ def test_search_parse_error_returns_502() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             from youtube_trending.domain.errors import YouTubeParseError
 

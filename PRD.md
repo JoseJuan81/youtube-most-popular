@@ -24,7 +24,6 @@ Permitir al usuario, ejecutando **un único comando** desde su computadora, visu
 ### 1.4 Fuera de alcance (v1)
 - Autenticación de usuarios, perfiles, favoritos.
 - Mostrar likes / dislikes (YouTube retiró `likeCount` de la API pública en 2021).
-- Búsqueda, filtros avanzados, comentarios.
 - Despliegue en producción (la app es **solo local**).
 - Tests E2E con browser automation.
 
@@ -210,8 +209,14 @@ Loading (8 SkeletonCard con `animate-pulse` y shimmer), Error (ilustración + CT
 
 ## 9. Contrato HTTP (API)
 
-### 9.1 `GET /api/v1/videos`
-Query params: `region` (default `ES`), `language` (default `es`), `page` (1), `page_size` (25, max 50), `category_id` (opcional).
+### 9.1 `GET /api/v1/videos` (y `GET /api/v1/videos/search`)
+Query params base: `region` (default `ES`), `language` (default `es`), `page` (1), `page_size` (25, max 50).
+
+**Filtros para descubrir virales replicables** (aplican a ambos endpoints):
+- `sort_by`: `published_desc` (default) · `views_desc` · `outlier_desc` (vistas ÷ suscriptores).
+- Nativos YouTube (participan en la cache key): `video_category_id` (id numérico, p.ej. 10=Música, 20=Gaming, 24=Entretenimiento), `video_duration` (`short`/`medium`/`long`), `published_after`/`published_before`, `channel_id`. En `search`, `sort_by` mapea a `order=viewCount` para traer los realmente más vistos.
+- Post-fetch (sobre el snapshot cacheado; no en la cache key): `view_count_min`/`view_count_max`, `video_format` (`shorts` ≤60s · `long_form`), `subscriber_min`/`subscriber_max`.
+- Enriquecimiento: cada video se completa con `channel_subscriber_count` (vía `channels.list`, cacheado 24 h) para exponer `views_per_subscriber` e `is_outlier` (umbral 5×). Señal clave de replicabilidad: canal pequeño + muchas vistas.
 
 **Response 200:**
 ```json
@@ -225,7 +230,10 @@ Query params: `region` (default `ES`), `language` (default `es`), `page` (1), `p
       "view_count": 12345678,
       "published_at": "2024-01-15T10:00:00Z",
       "thumbnail_url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-      "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "channel_subscriber_count": 15000,
+      "views_per_subscriber": 823.0,
+      "is_outlier": true
     }
   ],
   "page": 1,

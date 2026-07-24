@@ -10,9 +10,9 @@ from tests.integration.conftest import (
     FakeVideoRepository,
     _make_channel_id,
 )
+from youtube_trending.domain.channel_stats import ChannelStats
 from youtube_trending.domain.models import (
     ChannelId,
-    ChannelStats,
 )
 from youtube_trending.main import create_app
 

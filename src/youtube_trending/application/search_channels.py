@@ -75,7 +75,7 @@ class SearchChannels:
         key = self._cache_key(normalized, region_typed, language_typed, topic_typed)
 
         cached = self._cache.get(key)
-        if cached is not None and cached.is_fresh(self._clock.now()):
+        if isinstance(cached, CachedChannels) and cached.is_fresh(self._clock.now()):
             self._logger.info(
                 "channels.search.cache_hit",
                 query=normalized,

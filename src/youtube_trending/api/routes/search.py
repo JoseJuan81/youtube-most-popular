@@ -29,10 +29,9 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Query
 
 from youtube_trending.api.deps import get_search_videos_uc
+from youtube_trending.api.routes._video_mapper import to_video_response
 from youtube_trending.api.schemas import (
-    ThumbnailResponse,
     VideoListMetadata,
-    VideoResponse,
     VideosListResponse,
 )
 from youtube_trending.application import (
@@ -40,6 +39,7 @@ from youtube_trending.application import (
     SortBy,
     TrendingListResult,
     VideoDuration,
+    VideoFormat,
 )
 from youtube_trending.domain.pagination import DEFAULT_PAGE_SIZE_MAX, page_count
 
@@ -95,6 +95,27 @@ async def search_videos(
             "`in_channel` filter above. Triggers a separate cache bucket."
         ),
     ),
+    video_category_id: int | None = Query(
+        default=None,
+        ge=1,
+        description="YouTube numeric videoCategoryId (e.g. 10=Music, 20=Gaming, 24=Entertainment).",
+    ),
+    view_count_min: int | None = Query(
+        default=None, ge=0, description="Minimum view count (post-fetch filter)."
+    ),
+    view_count_max: int | None = Query(
+        default=None, ge=0, description="Maximum view count (post-fetch filter)."
+    ),
+    video_format: VideoFormat = Query(
+        default="any",
+        description="Format bucket: `shorts` (<=60s), `long_form` (>60s), or `any`.",
+    ),
+    subscriber_min: int | None = Query(
+        default=None, ge=0, description="Minimum channel subscribers (post-fetch)."
+    ),
+    subscriber_max: int | None = Query(
+        default=None, ge=0, description="Maximum channel subscribers (post-fetch)."
+    ),
     uc: SearchVideos = Depends(get_search_videos_uc),
 ) -> VideosListResponse:
     """List videos matching `q`, ordered by `sort_by`.
@@ -116,6 +137,12 @@ async def search_videos(
         published_before=published_before,
         video_duration=video_duration,
         channel_id=channel_id,
+        video_category_id=video_category_id,
+        view_count_min=view_count_min,
+        view_count_max=view_count_max,
+        video_format=video_format,
+        subscriber_min=subscriber_min,
+        subscriber_max=subscriber_max,
     )
     return _to_response(result, page=page, page_size=page_size, query=q.strip())
 
@@ -127,24 +154,7 @@ def _to_response(
     page_size: int,
     query: str,
 ) -> VideosListResponse:
-    items = [
-        VideoResponse(
-            id=str(v.id),
-            title=v.title,
-            channel_title=v.channel_title,
-            channel_id=str(v.channel_id),
-            view_count=v.view_count,
-            published_at=v.published_at,
-            duration_seconds=v.duration_seconds,
-            thumbnail=ThumbnailResponse(
-                url=v.thumbnail.url,
-                width=v.thumbnail.width,
-                height=v.thumbnail.height,
-            ),
-            video_url=v.video_url,
-        )
-        for v in result.videos
-    ]
+    items = [to_video_response(v) for v in result.videos]
     return VideosListResponse(
         items=items,
         page=page,

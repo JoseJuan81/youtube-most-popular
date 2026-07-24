@@ -52,7 +52,9 @@ async def run_fetch_search(
     published_before: datetime | None,
     video_duration: str | None,
     channel_id: str | None,
-    api_key: str,
+    order: str | None,
+    video_category_id: int | None,
+    api_key: str | None,
     logger: Logger,
     request_fn: RequestFn,
 ) -> list[Video]:
@@ -78,6 +80,8 @@ async def run_fetch_search(
         published_before=published_before,
         video_duration=video_duration,
         channel_id=channel_id,
+        order=order,
+        video_category_id=video_category_id,
     )
 
     payload = await _fetch_search_page(
@@ -89,6 +93,8 @@ async def run_fetch_search(
         published_before=published_before,
         video_duration=video_duration,
         channel_id=channel_id,
+        order=order,
+        video_category_id=video_category_id,
         api_key=api_key,
         request_fn=request_fn,
     )
@@ -122,6 +128,8 @@ async def _fetch_search_page(
     published_before: datetime | None,
     video_duration: str | None,
     channel_id: str | None,
+    order: str | None,
+    video_category_id: int | None,
     api_key: str,
     request_fn: RequestFn,
 ) -> dict[str, Any]:
@@ -143,6 +151,10 @@ async def _fetch_search_page(
         params["videoDuration"] = video_duration
     if channel_id:
         params["channelId"] = channel_id
+    if order:
+        params["order"] = order
+    if video_category_id is not None:
+        params["videoCategoryId"] = video_category_id
     return await request_fn(SEARCH_PATH, params)
 
 
@@ -196,7 +208,7 @@ async def run_fetch_search_for_scoring(
     region: Region | None,
     language: Language,
     max_videos: int,
-    api_key: str,
+    api_key: str | None,
     logger: Logger,
     request_fn: RequestFn,
 ) -> SearchForScoringResult:
@@ -230,6 +242,8 @@ async def run_fetch_search_for_scoring(
         published_before=None,
         video_duration=None,
         channel_id=None,
+        order=None,
+        video_category_id=None,
         api_key=api_key,
         request_fn=request_fn,
     )

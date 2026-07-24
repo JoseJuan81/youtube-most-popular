@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from tests.conftest import FakeLogger
 from youtube_trending.adapters.cache.memory_cache import MemoryCacheAdapter
 from youtube_trending.application.search_videos import SearchVideos, normalize_query
 from youtube_trending.domain.errors import InvalidQueryError
@@ -17,7 +18,6 @@ from youtube_trending.domain.models import (
     VideoId,
 )
 from youtube_trending.ports.clock import Clock
-from tests.conftest import FakeLogger
 
 
 class FakeClock(Clock):
@@ -93,6 +93,8 @@ class _Recorder:
         published_before=None,
         video_duration=None,
         channel_id=None,
+        order=None,
+        video_category_id=None,
     ):
         self.calls.append((query, region, language, max_videos))
         return [_make_video(f"v_{len(self.calls)}")]
@@ -206,6 +208,8 @@ async def test_search_returns_correct_total_after_channel_filter() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             return list(videos)
 
@@ -247,6 +251,8 @@ async def test_search_cache_ttl_used_for_entry() -> None:
             published_before=None,
             video_duration=None,
             channel_id=None,
+            order=None,
+            video_category_id=None,
         ):
             return [_make_video("vid_a")]
 

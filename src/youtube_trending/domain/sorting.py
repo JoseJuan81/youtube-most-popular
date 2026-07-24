@@ -53,7 +53,21 @@ def sort_by_published_asc(videos: Sequence[Video]) -> list[Video]:
     return sorted(videos, key=lambda v: v.published_at)
 
 
+def sort_by_outlier_desc(videos: Sequence[Video]) -> list[Video]:
+    """Return a new list sorted by views-per-subscriber descending.
+
+    This is the "replicability" order: videos that far outperform their
+    channel's audience rank first. Videos with an unknown subscriber count
+    (`views_per_subscriber is None`) sort to the bottom, treated as 0.
+
+    - Stable: videos with the same ratio preserve their relative order.
+    - Pure: does not mutate the input sequence.
+    """
+    return sorted(videos, key=lambda v: v.views_per_subscriber or 0.0, reverse=True)
+
+
 __all__ = [
+    "sort_by_outlier_desc",
     "sort_by_published_asc",
     "sort_by_published_desc",
     "sort_by_views_asc",

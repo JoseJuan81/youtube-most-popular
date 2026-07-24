@@ -2,6 +2,7 @@
   import { ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from '@lucide/svelte';
   import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
   import type { AvailableChannel, Mode } from '$stores/videos';
+  import { videosStore } from '$stores/videos';
 
   export type AppView = 'videos' | 'channels' | 'niches';
 
@@ -38,15 +39,23 @@
 
   const p: Props = $props();
 
-  const activeFilters = $derived(
-    (p.region ? 1 : 0) +
-      (p.language !== 'es' ? 1 : 0) +
-      (p.sortBy !== 'published_desc' ? 1 : 0) +
-      (p.mode === 'search' && p.datePreset !== 'any' ? 1 : 0) +
-      (p.mode === 'search' && p.videoDuration !== 'any' ? 1 : 0) +
-      (p.mode === 'search' && p.channelId ? 1 : 0) +
-      (p.view === 'channels' && p.topicId ? 1 : 0)
-  );
+  const activeFilters = $derived.by(() => {
+    const s = videosStore.state;
+    if (p.view === 'channels') return s.topicId ? 1 : 0;
+    let n = 0;
+    if (s.region) n++;
+    if (s.language !== 'es') n++;
+    if (s.sortBy !== 'published_desc') n++;
+    if (s.dateFilter.preset !== 'any') n++;
+    if (s.videoDuration !== 'any') n++;
+    if (s.videoFormat !== 'any') n++;
+    if (s.categoryId) n++;
+    if (s.viewCountMin != null) n++;
+    if (s.channelSize) n++;
+    if (s.channelId) n++;
+    if (s.channelFilter) n++;
+    return n;
+  });
 
   const title = $derived(
     p.view === 'niches'

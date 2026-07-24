@@ -1,4 +1,4 @@
-"""Pydantic schemas for the /videos and /channels endpoints (PRD §9.1–§9.3)."""
+"""Pydantic schemas for the /videos and /channels endpoints (PRD 9.1-9.3)."""
 
 from __future__ import annotations
 
@@ -37,6 +37,20 @@ class VideoResponse(BaseModel):
     )
     thumbnail: ThumbnailResponse
     video_url: str = Field(description="Canonical watch URL on YouTube.")
+    channel_subscriber_count: int | None = Field(
+        default=None,
+        ge=0,
+        description="Subscriber count of the owning channel (None if unknown/hidden).",
+    )
+    views_per_subscriber: float | None = Field(
+        default=None,
+        ge=0,
+        description="Views divided by channel subscribers - the replicability signal.",
+    )
+    is_outlier: bool = Field(
+        default=False,
+        description="True when views_per_subscriber meets the outlier threshold.",
+    )
 
 
 class VideoListMetadata(BaseModel):

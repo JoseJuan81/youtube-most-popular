@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from youtube_trending.domain.models import ChannelId, Thumbnail, Video, VideoId
 from youtube_trending.domain.sorting import (
+    sort_by_outlier_desc,
     sort_by_published_asc,
     sort_by_published_desc,
     sort_by_views_asc,
@@ -14,7 +15,7 @@ from youtube_trending.domain.sorting import (
 
 
 def _video(video_id: str, views: int, *, days_ago: int = 0) -> Video:
-    """Build a video with `view_count=views` and `published_at` = today − days_ago."""
+    """Build a video with `view_count=views` and `published_at` = today - days_ago."""
     published = datetime(2024, 6, 1, tzinfo=UTC) - timedelta(days=days_ago)
     return Video(
         id=VideoId(video_id),
@@ -159,3 +160,40 @@ def test_sort_published_asc_oldest_first() -> None:
 
 def test_sort_published_asc_empty() -> None:
     assert sort_by_published_asc([]) == []
+
+
+# ── sort_by_outlier_desc ──────────────────────────────────────────────────
+
+
+def _outlier_video(video_id: str, views: int, subs: int | None) -> Video:
+    return Video(
+        id=VideoId(video_id),
+        title=f"Video {video_id}",
+        channel_title="Ch",
+        channel_id=ChannelId("UC_x"),
+        view_count=views,
+        published_at=datetime(2024, 6, 1, tzinfo=UTC),
+        thumbnail=Thumbnail(url="x", width=1, height=1),
+        channel_subscriber_count=subs,
+    )
+
+
+def test_sort_outlier_desc_highest_ratio_first() -> None:
+    # b: 100/10 = 10x (best), a: 100/100 = 1x, c: 50/1000 = 0.05x
+    items = [
+        _outlier_video("a", 100, 100),
+        _outlier_video("b", 100, 10),
+        _outlier_video("c", 50, 1000),
+    ]
+    result = sort_by_outlier_desc(items)
+    assert [v.id for v in result] == ["b", "a", "c"]
+
+
+def test_sort_outlier_desc_unknown_subs_sinks_to_bottom() -> None:
+    items = [_outlier_video("known", 100, 50), _outlier_video("unknown", 1_000_000, None)]
+    result = sort_by_outlier_desc(items)
+    assert [v.id for v in result] == ["known", "unknown"]
+
+
+def test_sort_outlier_desc_empty() -> None:
+    assert sort_by_outlier_desc([]) == []

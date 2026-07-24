@@ -22,8 +22,9 @@ from youtube_trending.adapters.youtube.parser import (
     _parse_published_at,
     _parse_thumbnail,
 )
+from youtube_trending.domain.channel_stats import ChannelStats
 from youtube_trending.domain.errors import YouTubeParseError
-from youtube_trending.domain.models import Channel, ChannelId, ChannelStats
+from youtube_trending.domain.models import Channel, ChannelId
 
 
 def parse_channel_search_response(payload: Any) -> list[Channel]:

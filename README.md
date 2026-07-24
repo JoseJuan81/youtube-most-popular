@@ -9,10 +9,12 @@
 
 ## ✨ Features
 
-- 📊 Videos trending de YouTube ordenados por `viewCount` (reordenamiento local en backend).
+- 📊 Videos trending / búsqueda de YouTube ordenados por vistas, fecha u **outlier** (vistas ÷ suscriptores).
+- 🎯 **Descubre virales replicables**: filtra por categoría, formato (Shorts / long-form), vistas mínimas, duración, fecha y **tamaño de canal**. Cada video muestra sus vistas/suscriptor y un badge *Outlier* cuando un canal pequeño la rompe.
+- 🧭 Vistas de **Canal** (busca canales por tema) y **Nicho** (compara hasta 3 nichos: demanda, competencia, monetización).
 - 🎨 Diseño inspirado en apple.com: tipografía grande, mucho espacio, sombras sutiles, esquinas redondeadas.
 - 📱 Responsive: 1/2/3/4 columnas según el viewport.
-- ⚡ Caché en memoria con TTL de 1 h — no malgasta cuota de la API de YouTube.
+- ⚡ Caché en memoria con TTL — no malgasta cuota de la API de YouTube (enriquecimiento de suscriptores cacheado 24 h).
 - 🔄 Endpoint para forzar refresh manual.
 - 🚀 **Un solo comando** para levantar todo: `uv run task dev`.
 

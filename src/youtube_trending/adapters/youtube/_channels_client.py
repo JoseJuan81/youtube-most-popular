@@ -31,7 +31,8 @@ from youtube_trending.domain.models import Region
 
 if TYPE_CHECKING:
     from youtube_trending.config import Settings
-    from youtube_trending.domain.models import Channel, ChannelId, ChannelStats, Language
+    from youtube_trending.domain.channel_stats import ChannelStats
+    from youtube_trending.domain.models import Channel, ChannelId, Language
     from youtube_trending.ports.logger import Logger
 
 # A thunk that performs an authenticated GET and returns the parsed JSON

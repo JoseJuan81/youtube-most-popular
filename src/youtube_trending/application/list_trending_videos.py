@@ -10,10 +10,14 @@ Orchestrates the domain rules:
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
+from youtube_trending.application._search_videos_helpers import (
+    validate_date_range as _validate_date_range,
+)
+from youtube_trending.application._video_enrichment import enrich_with_subscribers
+from youtube_trending.application._video_filters import VideoFormat, apply_common_filters
 from youtube_trending.application.result import TrendingListResult
-from youtube_trending.domain.errors import InvalidDateRangeError
 from youtube_trending.domain.models import (
     CachedVideos,
     ChannelId,
@@ -26,6 +30,7 @@ from youtube_trending.domain.models import (
 )
 from youtube_trending.domain.pagination import paginate
 from youtube_trending.domain.sorting import (
+    sort_by_outlier_desc,
     sort_by_published_desc,
     sort_by_views_desc,
 )
@@ -34,10 +39,15 @@ from youtube_trending.ports.clock import Clock
 from youtube_trending.ports.logger import Logger
 from youtube_trending.ports.video_repository import VideoRepository
 
-# Sort keys accepted by the API. The UI selector currently offers only the two
-# `*_desc` variants; the `_asc` keys are reserved for future "oldest first"
-# views without changing the wire contract.
-SortBy = Literal["views_desc", "published_desc", "views_asc", "published_asc"]
+if TYPE_CHECKING:
+    from youtube_trending.application.get_channel_stats import GetChannelStats
+
+# Sort keys accepted by the API. `outlier_desc` orders by views-per-subscriber
+# (the replicability signal); the `_asc` keys are reserved for future
+# "oldest first" views without changing the wire contract.
+SortBy = Literal[
+    "views_desc", "published_desc", "views_asc", "published_asc", "outlier_desc"
+]
 VideoDuration = Literal["any", "short", "medium", "long"]
 
 _SHORT_MAX_SECONDS = 240
@@ -46,6 +56,7 @@ _MEDIUM_MAX_SECONDS = 1200
 _SORTS = {
     "views_desc": sort_by_views_desc,
     "published_desc": sort_by_published_desc,
+    "outlier_desc": sort_by_outlier_desc,
 }
 
 
@@ -62,6 +73,7 @@ class ListTrendingVideos:
         cache_ttl_seconds: int,
         youtube_fetch_pages: int,
         youtube_language: str,
+        get_channel_stats: GetChannelStats | None = None,
     ) -> None:
         self._repo = repo
         self._cache = cache
@@ -71,6 +83,9 @@ class ListTrendingVideos:
         # Max videos the YouTube adapter will fetch per region/language.
         self._max_videos = youtube_fetch_pages * 50
         self._default_language = youtube_language
+        # Reused to enrich each result with channel subscriber counts.
+        # `None` disables enrichment (the outlier signal is simply absent).
+        self._get_channel_stats = get_channel_stats
 
     async def __call__(
         self,
@@ -83,21 +98,28 @@ class ListTrendingVideos:
         video_duration: VideoDuration = "any",
         published_after: datetime | None = None,
         published_before: datetime | None = None,
+        video_category_id: int | None = None,
+        view_count_min: int | None = None,
+        view_count_max: int | None = None,
+        video_format: VideoFormat = "any",
+        subscriber_min: int | None = None,
+        subscriber_max: int | None = None,
     ) -> TrendingListResult:
         region_typed = self._resolve_region(region)
         language_typed = self._resolve_language(language)
         channel_typed = self._resolve_channel(channel_id)
-        self._validate_date_range(published_after, published_before)
+        _validate_date_range(published_after, published_before)
         key = self._cache_key(
             region_typed,
             language_typed,
             video_duration,
             published_after,
             published_before,
+            video_category_id,
         )
 
         cached = self._cache.get(key)
-        if cached is not None and cached.is_fresh(self._clock.now()):
+        if isinstance(cached, CachedVideos) and cached.is_fresh(self._clock.now()):
             self._logger.info(
                 "videos.cache_hit",
                 region=region_typed,
@@ -106,15 +128,32 @@ class ListTrendingVideos:
             )
             entry = cached
         else:
-            entry = await self._fetch_and_store(region_typed, language_typed, key)
+            entry = await self._fetch_and_store(
+                region_typed, language_typed, key, video_category_id
+            )
 
-        # Channel filter is applied BEFORE pagination so that `total` and
-        # `total_pages` reflect the filtered universe. The cache key does not
-        # include `channel_id` — the cache is shared by region/language, and
-        # the filter is a cheap post-fetch operation over the cached snapshot.
-        filtered = self._filter_by_channel(entry.videos, channel_typed)
+        # Enrich with channel subscriber counts (outlier signal), then apply
+        # every filter BEFORE pagination so `total`/`total_pages` reflect the
+        # filtered universe. Post-fetch filters are NOT part of the cache key —
+        # they slice the shared region/language snapshot cheaply.
+        enriched: list[Video] = list(entry.videos)
+        if self._get_channel_stats is not None:
+            enriched = await enrich_with_subscribers(
+                entry.videos,
+                get_channel_stats=self._get_channel_stats,
+                logger=self._logger,
+            )
+        filtered = self._filter_by_channel(enriched, channel_typed)
         filtered = self._filter_by_duration(filtered, video_duration)
         filtered = self._filter_by_date(filtered, published_after, published_before)
+        filtered = apply_common_filters(
+            filtered,
+            view_count_min=view_count_min,
+            view_count_max=view_count_max,
+            video_format=video_format,
+            subscriber_min=subscriber_min,
+            subscriber_max=subscriber_max,
+        )
         sort_fn = _SORTS[sort_by]
         sorted_videos = sort_fn(filtered)
         sliced = paginate(sorted_videos, page=page, page_size=page_size)
@@ -135,17 +174,20 @@ class ListTrendingVideos:
         region: Region | None,
         language: Language,
         key: str,
+        video_category_id: int | None = None,
     ) -> CachedVideos:
         self._logger.info(
             "videos.cache_miss",
             region=region,
             language=language,
             max_videos=self._max_videos,
+            video_category_id=video_category_id,
         )
         fetched = await self._repo.fetch_trending(
             region=region,
             language=language,
             max_videos=self._max_videos,
+            video_category_id=video_category_id,
         )
         entry = CachedVideos(
             videos=tuple(fetched),
@@ -186,7 +228,7 @@ class ListTrendingVideos:
 
     @staticmethod
     def _filter_by_channel(
-        videos: tuple[Video, ...],
+        videos: list[Video],
         channel_id: ChannelId | None,
     ) -> list[Video]:
         if channel_id is None:
@@ -227,37 +269,25 @@ class ListTrendingVideos:
         ]
 
     @staticmethod
-    def _validate_date_range(
-        published_after: datetime | None,
-        published_before: datetime | None,
-    ) -> None:
-        if (
-            published_after is not None
-            and published_before is not None
-            and published_after > published_before
-        ):
-            raise InvalidDateRangeError(
-                published_after=published_after.isoformat(),
-                published_before=published_before.isoformat(),
-                reason="published_after must be <= published_before.",
-            )
-
-    @staticmethod
     def _cache_key(
         region: Region | None,
         language: Language,
         video_duration: VideoDuration = "any",
         published_after: datetime | None = None,
         published_before: datetime | None = None,
+        video_category_id: int | None = None,
     ) -> str:
         # `None` (global) gets the literal sentinel `GLOBAL` so it can never
         # collide with a real ISO 3166-1 code (which is always uppercase letters).
+        # `video_category_id` is a native fetch param, so it participates in the
+        # key; view/format/subscriber filters are post-fetch and do not.
         region_part = region if region is not None else "GLOBAL"
         base = f"trending:{region_part}:{language}"
         suffixes = [
             *([f"dur={video_duration}"] if video_duration != "any" else []),
             *([f"after={published_after.isoformat()}"] if published_after else []),
             *([f"before={published_before.isoformat()}"] if published_before else []),
+            *([f"cat={video_category_id}"] if video_category_id is not None else []),
         ]
         return base if not suffixes else f"{base}:{':'.join(suffixes)}"
 

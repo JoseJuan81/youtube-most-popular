@@ -86,6 +86,15 @@ def create_app(
                     setattr(app.state, key, value)
 
             repo = app.state.repo
+            # Built first so the video use cases can reuse it to enrich each
+            # result with channel subscriber counts (the outlier signal).
+            app.state.channel_stats_uc = GetChannelStats(
+                repo=repo,
+                cache=cache,
+                clock=clock,
+                logger=logger,
+                cache_ttl_seconds=24 * 60 * 60,
+            )
             app.state.list_videos_uc = ListTrendingVideos(
                 repo=repo,
                 cache=cache,
@@ -94,6 +103,7 @@ def create_app(
                 cache_ttl_seconds=cfg.cache_ttl_seconds,
                 youtube_fetch_pages=cfg.youtube_fetch_pages,
                 youtube_language=cfg.youtube_language,
+                get_channel_stats=app.state.channel_stats_uc,
             )
             app.state.refresh_cache_uc = RefreshCache(
                 repo=repo,
@@ -112,6 +122,7 @@ def create_app(
                 cache_ttl_seconds=cfg.youtube_search_ttl_seconds,
                 youtube_fetch_pages=cfg.youtube_fetch_pages,
                 youtube_language=cfg.youtube_language,
+                get_channel_stats=app.state.channel_stats_uc,
             )
             app.state.search_channels_uc = SearchChannels(
                 repo=repo,
@@ -121,13 +132,6 @@ def create_app(
                 cache_ttl_seconds=cfg.youtube_search_ttl_seconds,
                 max_results=_CHANNEL_MAX_RESULTS,
                 youtube_language=cfg.youtube_language,
-            )
-            app.state.channel_stats_uc = GetChannelStats(
-                repo=repo,
-                cache=cache,
-                clock=clock,
-                logger=logger,
-                cache_ttl_seconds=24 * 60 * 60,
             )
             app.state.score_niche_uc = ScoreNiche(
                 repo=repo,

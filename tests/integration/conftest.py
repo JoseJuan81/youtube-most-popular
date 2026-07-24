@@ -15,10 +15,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from youtube_trending.domain.channel_stats import ChannelStats
 from youtube_trending.domain.models import (
     Channel,
     ChannelId,
-    ChannelStats,
     Language,
     Region,
     Thumbnail,
@@ -97,6 +97,12 @@ class FakeVideoRepository:
         # their own parallel list so filter tests can introspect what the
         # route forwarded to the adapter without a 7-tuple unpacking dance.
         self.search_filter_calls: list[tuple[str | None, str | None]] = []
+        # Native `order` + `video_category_id` forwarded to `fetch_search`,
+        # parallel to `search_calls`. Kept separate so existing tests that
+        # unpack `search_filter_calls` as 2-tuples stay intact.
+        self.search_native_calls: list[tuple[str | None, int | None]] = []
+        # `video_category_id` forwarded to `fetch_trending`, parallel to `calls`.
+        self.trending_category_calls: list[int | None] = []
         self.channel_search_calls: list[tuple[str, Region, Language, int]] = []
         # topic_id params from `fetch_channels` — same trick as above.
         self.channel_search_topic_calls: list[str | None] = []
@@ -108,8 +114,11 @@ class FakeVideoRepository:
         region: Region,
         language: Language,
         max_videos: int,
+        *,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         self.calls.append((region, language, max_videos))
+        self.trending_category_calls.append(video_category_id)
         # Trim to max_videos to mirror the real adapter's behavior.
         return list(self.videos[:max_videos])
 
@@ -124,12 +133,15 @@ class FakeVideoRepository:
         published_before: datetime | None = None,
         video_duration: str | None = None,
         channel_id: ChannelId | None = None,
+        order: str | None = None,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         self.search_calls.append((query, region, language, max_videos))
         self.search_date_calls.append((published_after, published_before))
         self.search_filter_calls.append(
             (video_duration, str(channel_id) if channel_id is not None else None)
         )
+        self.search_native_calls.append((order, video_category_id))
         # Trim to max_videos to mirror the real adapter's behavior. The
         # same fixture is used for trending + search — that's intentional:
         # it keeps the two surfaces independent in the test, while letting

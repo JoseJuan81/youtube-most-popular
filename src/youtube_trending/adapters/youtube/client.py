@@ -44,10 +44,10 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from youtube_trending.config import Settings
+    from youtube_trending.domain.channel_stats import ChannelStats
     from youtube_trending.domain.models import (
         Channel,
         ChannelId,
-        ChannelStats,
         Language,
         Region,
         Video,
@@ -84,6 +84,8 @@ class YouTubeHttpAdapter:
         region: Region | None,
         language: Language,
         max_videos: int,
+        *,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         if not self._settings.youtube_api_key:
             raise YouTubeApiKeyMissingError()
@@ -103,7 +105,9 @@ class YouTubeHttpAdapter:
         collected: list[Video] = []
         page_token: str | None = None
         for _ in range(pages_to_try):
-            payload = await self._fetch_page(region, language, page_token)
+            payload = await self._fetch_page(
+                region, language, page_token, video_category_id
+            )
             try:
                 batch = parse_video_list_response(payload)
             except YouTubeParseError as e:
@@ -137,6 +141,8 @@ class YouTubeHttpAdapter:
         published_before: datetime | None = None,
         video_duration: str | None = None,
         channel_id: ChannelId | None = None,
+        order: str | None = None,
+        video_category_id: int | None = None,
     ) -> list[Video]:
         """Delegate the two-step video search to `_search_client.run_fetch_search`.
 
@@ -154,6 +160,8 @@ class YouTubeHttpAdapter:
             published_before=published_before,
             video_duration=video_duration,
             channel_id=str(channel_id) if channel_id is not None else None,
+            order=order,
+            video_category_id=video_category_id,
             api_key=self._settings.youtube_api_key,
             logger=self._logger,
             request_fn=self._request,
@@ -229,6 +237,7 @@ class YouTubeHttpAdapter:
         region: Region | None,
         language: Language,
         page_token: str | None,
+        video_category_id: int | None = None,
     ) -> dict[str, Any]:
         params: dict[str, str | int] = {
             "part": "snippet,statistics,contentDetails",
@@ -241,6 +250,8 @@ class YouTubeHttpAdapter:
             params["regionCode"] = region
         if page_token:
             params["pageToken"] = page_token
+        if video_category_id is not None:
+            params["videoCategoryId"] = video_category_id
         return await self._request(VIDEOS_PATH, params)
 
     async def _request(self, path: str, params: dict[str, str | int]) -> dict[str, Any]:

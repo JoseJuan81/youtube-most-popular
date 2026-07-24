@@ -10,10 +10,9 @@ caller's requested order so the API can echo back what they asked for.
 
 from __future__ import annotations
 
+from youtube_trending.domain.channel_stats import CachedChannelStats, ChannelStats
 from youtube_trending.domain.models import (
-    CachedChannelStats,
     ChannelId,
-    ChannelStats,
     parse_channel_id,
 )
 from youtube_trending.ports.cache import Cache
