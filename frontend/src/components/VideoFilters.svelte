@@ -3,17 +3,14 @@
   import {
     CATEGORY_OPTIONS,
     CHANNEL_SIZE_OPTIONS,
+    DATE_PRESET_OPTIONS,
     DURATION_OPTIONS,
     FORMAT_OPTIONS,
     VIEW_MIN_OPTIONS,
   } from '$lib/types';
   import { videosStore as store } from '$stores/videos';
 
-  const DATES: { value: DatePreset; label: string }[] = [
-    { value: 'any', label: 'Cualquier fecha' }, { value: 'today', label: 'Hoy' },
-    { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' },
-    { value: 'year', label: 'Año' }, { value: 'custom', label: 'Personalizado' },
-  ];
+  const DATES = DATE_PRESET_OPTIONS;
   const cls = 'mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text';
 
   let channelInput = $state('');

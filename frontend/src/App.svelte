@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Header, { type AppView } from '$components/Header.svelte';
   import FilterDrawer from '$components/FilterDrawer.svelte';
+  import ActiveFilters from '$components/ActiveFilters.svelte';
   import VideoGrid from '$components/VideoGrid.svelte';
   import ChannelGrid from '$components/ChannelGrid.svelte';
   import NicheComparator from '$components/NicheComparator.svelte';
@@ -13,14 +15,15 @@
   let view = $state<AppView>('videos');
   let filtersOpen = $state(false);
 
-  $effect(() => {
+  onMount(() => {
     void videosStore.load();
   });
 
   const page = (n: number) => void videosStore.goToPage(n);
   const changeView = (next: AppView) => {
     view = next;
-    if (next !== 'niches') void videosStore.setMode(next === 'channels' ? 'channels' : 'trending');
+    if (next === 'channels') void videosStore.setMode('channels');
+    else if (next === 'videos') void videosStore.setMode('search');
   };
 </script>
 
@@ -51,11 +54,17 @@
     onVideoDurationChange={(d: VideoDuration) => void videosStore.setVideoDuration(d)}
     onTopicChange={(t) => void videosStore.setTopicId(t)}
     onQueryChange={(q) => videosStore.setQuery(q)}
+    onQuerySubmit={() => void videosStore.submitQuery()}
+    onQueryClear={() => void videosStore.clearQuery()}
     onDateChange={(d: DatePreset, a?: string, b?: string) =>
       void videosStore.setDatePreset(d, a, b)}
     onRefresh={() => void videosStore.refresh()}
     refreshing={videosStore.state.status === 'loading' && videosStore.state.data !== null}
   />
+
+  {#if view !== 'niches'}
+    <ActiveFilters {view} availableChannels={videosStore.availableChannels} onOpenDrawer={() => (filtersOpen = true)} />
+  {/if}
 
   <FilterDrawer
     open={filtersOpen}
@@ -101,7 +110,8 @@
       {#if view === 'channels'}
         <ChannelGrid
           channels={videosStore.channels}
-          loading={videosStore.state.status === 'loading' || videosStore.state.status === 'idle'}
+          loading={videosStore.state.status === 'loading'}
+          needsQuery={videosStore.channelsNeedQuery}
         />
       {:else}
         <VideoGrid

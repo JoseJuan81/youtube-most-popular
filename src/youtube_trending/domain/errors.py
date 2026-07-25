@@ -226,11 +226,15 @@ class YouTubeNetworkError(DomainError):
     code = YOUTUBE_NETWORK_ERROR
     http_status = 502
 
-    def __init__(self, cause: str) -> None:
+    def __init__(self, cause: str, *, status_code: int | None = None) -> None:
         super().__init__(
             message=f"Network error while contacting YouTube Data API: {cause}",
             details={"cause": cause},
         )
+        # The upstream YouTube HTTP status, when known — lets callers special-case
+        # e.g. a 404 on `chart=mostPopular` (no chart computed for that
+        # category/region combo) as "empty results" instead of a hard failure.
+        self.status_code = status_code
 
 
 class YouTubeParseError(DomainError):

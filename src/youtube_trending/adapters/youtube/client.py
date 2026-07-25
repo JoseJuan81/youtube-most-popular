@@ -37,7 +37,11 @@ from youtube_trending.adapters.youtube.request import (
 # Re-export so existing tests can import `PER_PAGE` / `YOUTUBE_API_BASE` from
 # this module. New code should import them from `request` directly.
 __all__ = ["PER_PAGE", "YOUTUBE_API_BASE", "YouTubeHttpAdapter"]
-from youtube_trending.domain.errors import YouTubeApiKeyMissingError, YouTubeParseError
+from youtube_trending.domain.errors import (
+    YouTubeApiKeyMissingError,
+    YouTubeNetworkError,
+    YouTubeParseError,
+)
 from youtube_trending.domain.niche import SearchForScoringResult
 
 if TYPE_CHECKING:
@@ -105,9 +109,23 @@ class YouTubeHttpAdapter:
         collected: list[Video] = []
         page_token: str | None = None
         for _ in range(pages_to_try):
-            payload = await self._fetch_page(
-                region, language, page_token, video_category_id
-            )
+            try:
+                payload = await self._fetch_page(
+                    region, language, page_token, video_category_id
+                )
+            except YouTubeNetworkError as e:
+                # YouTube 404s `chart=mostPopular` for category/region combos it
+                # has no precomputed trending chart for (e.g. Travel & Events in
+                # most regions). That's "zero trending videos here", not a
+                # failure — surface an empty result instead of an error screen.
+                if e.status_code == 404:
+                    self._logger.info(
+                        "youtube.fetch_trending.no_chart",
+                        region=region,
+                        video_category_id=video_category_id,
+                    )
+                    break
+                raise
             try:
                 batch = parse_video_list_response(payload)
             except YouTubeParseError as e:

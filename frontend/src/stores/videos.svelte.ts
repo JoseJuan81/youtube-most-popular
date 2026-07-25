@@ -8,7 +8,6 @@ export type Mode = 'trending' | 'search' | 'channels';
 export interface AvailableChannel { id: ChannelId; title: string }
 export interface DateFilter { preset: DatePreset; after?: string; before?: string }
 const DEFAULT_PAGE_SIZE = 25;
-const SEARCH_DEBOUNCE_MS = 300;
 const dateParams = (filter: DateFilter): { published_after?: string; published_before?: string } => {
   if (filter.preset === 'any') return {};
   if (filter.preset === 'custom') return { published_after: filter.after ? dateInputToIso(filter.after) : undefined, published_before: filter.before ? dateInputToIso(filter.before) : undefined };
@@ -19,17 +18,31 @@ const dateParams = (filter: DateFilter): { published_after?: string; published_b
 };
 export class VideosStore {
   state = $state({ status: 'idle' as Status, data: null as VideosResponse | null, channelData: null as ChannelsListResponse | null, error: null as ApiError | null, page: 1, pageSize: DEFAULT_PAGE_SIZE, region: appEnv.defaultRegion as Region | '', language: appEnv.defaultLanguage as Language, sortBy: 'published_desc' as SortBy, channelOrder: 'relevance' as 'relevance' | 'date', channelFilter: null as ChannelId | null, channelId: null as ChannelId | null, videoDuration: 'any' as VideoDuration, topicId: '', mode: 'trending' as Mode, query: '', dateFilter: { preset: 'any' } as DateFilter, categoryId: '', viewCountMin: null as number | null, viewCountMax: null as number | null, videoFormat: 'any' as VideoFormat, channelSize: '', subscriberMin: null as number | null, subscriberMax: null as number | null });
-  #searchTimer: ReturnType<typeof setTimeout> | null = null;
   #videoParams() { const s = this.state; return { sort_by: s.sortBy, video_duration: s.videoDuration === 'any' ? undefined : s.videoDuration, ...dateParams(s.dateFilter), video_category_id: s.categoryId ? Number(s.categoryId) : undefined, view_count_min: s.viewCountMin ?? undefined, view_count_max: s.viewCountMax ?? undefined, video_format: s.videoFormat === 'any' ? undefined : s.videoFormat, subscriber_min: s.subscriberMin ?? undefined, subscriber_max: s.subscriberMax ?? undefined }; }
   get items() { return this.state.data?.items ?? []; }
   get channels() { return this.state.channelData?.items ?? []; }
   get totalPages() { return this.state.mode === 'channels' ? this.state.channelData?.total_pages ?? 0 : this.state.data?.total_pages ?? 0; }
   get metadata() { return this.state.mode === 'channels' ? this.state.channelData?.metadata ?? null : this.state.data?.metadata ?? null; }
   get isSearching() { return this.state.mode === 'search'; }
+  get channelsNeedQuery(): boolean { return this.state.mode === 'channels' && !this.state.query.trim(); }
   get availableChannels(): AvailableChannel[] { const seen = new Map<ChannelId, string>(); (this.state.data?.items ?? []).forEach(v => seen.set(v.channel_id, v.channel_title)); return [...seen].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title)); }
-  async load(): Promise<void> { this.state.status = 'loading'; this.state.error = null; try { const common = { region: this.state.region, language: this.state.language, page: this.state.page, page_size: this.state.pageSize }; if (this.state.mode === 'channels') this.state.channelData = await api.channels.search({ ...common, q: this.state.query, order: this.state.channelOrder, topic_id: this.state.topicId || undefined }); else this.state.data = this.state.mode === 'search' ? await api.videos.search({ ...common, q: this.state.query, channel_id: this.state.channelId ?? undefined, ...this.#videoParams() }) : await api.videos.list({ ...common, channel_id: this.state.channelFilter ?? undefined, ...this.#videoParams() }); this.state.status = 'success'; } catch (e) { this.state.error = e instanceof ApiError ? e : new ApiError('INTERNAL_ERROR', 0, String(e), {}); this.state.status = 'error'; } }
-  async setMode(mode: Mode): Promise<void> { if (mode === this.state.mode || (mode === 'search' && this.state.mode === 'trending')) return; this.state.mode = mode === 'search' ? (this.state.query.trim() ? 'search' : 'trending') : mode; this.state.query = ''; this.state.channelFilter = null; this.state.channelId = null; this.state.topicId = ''; this.state.page = 1; await this.load(); }
-  setQuery(query: string): void { if (this.#searchTimer) clearTimeout(this.#searchTimer); this.#searchTimer = setTimeout(() => { this.state.query = query; if (this.state.mode !== 'channels') this.state.mode = query.trim() ? 'search' : 'trending'; this.state.page = 1; void this.load(); }, SEARCH_DEBOUNCE_MS); }
+  async load(): Promise<void> {
+    if (this.channelsNeedQuery) { this.state.channelData = null; this.state.error = null; this.state.status = 'idle'; return; }
+    this.state.status = 'loading'; this.state.error = null;
+    try {
+      const common = { region: this.state.region, language: this.state.language, page: this.state.page, page_size: this.state.pageSize };
+      if (this.state.mode === 'channels') this.state.channelData = await api.channels.search({ ...common, q: this.state.query, order: this.state.channelOrder, topic_id: this.state.topicId || undefined });
+      else this.state.data = this.state.mode === 'search' ? await api.videos.search({ ...common, q: this.state.query, channel_id: this.state.channelId ?? undefined, ...this.#videoParams() }) : await api.videos.list({ ...common, channel_id: this.state.channelFilter ?? undefined, ...this.#videoParams() });
+      this.state.status = 'success';
+    } catch (e) {
+      this.state.error = e instanceof ApiError ? e : new ApiError('INTERNAL_ERROR', 0, String(e), {});
+      this.state.status = 'error';
+    }
+  }
+  async setMode(mode: Mode): Promise<void> { if (mode === this.state.mode || (mode === 'search' && this.state.mode === 'trending')) return; this.state.mode = mode === 'search' ? (this.state.query.trim() ? 'search' : 'trending') : mode; this.state.channelFilter = null; this.state.channelId = null; this.state.topicId = ''; this.state.page = 1; await this.load(); }
+  setQuery(query: string): void { this.state.query = query; }
+  async submitQuery(): Promise<void> { if (!this.state.query.trim()) return; if (this.state.mode !== 'channels') this.state.mode = 'search'; this.state.page = 1; await this.load(); }
+  async clearQuery(): Promise<void> { this.state.query = ''; if (this.state.mode === 'search') this.state.mode = 'trending'; this.state.page = 1; await this.load(); }
   setDatePreset(preset: DatePreset, after?: string, before?: string): void { this.state.dateFilter = { preset, after, before }; }
   setRegionLanguage(region: Region | '', language: Language): void { this.state.region = region; this.state.language = language; }
   setSortBy(value: SortBy): void { this.state.sortBy = value; }

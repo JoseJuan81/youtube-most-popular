@@ -58,15 +58,17 @@ async def request_json(
         if is_quota_exceeded(response):
             logger.warning("youtube.quota_exceeded")
             raise YouTubeQuotaExceededError
-        raise YouTubeNetworkError(f"HTTP 403: {response.text[:200]}")
+        raise YouTubeNetworkError(f"HTTP 403: {response.text[:200]}", status_code=403)
 
     if response.status_code >= 500:
-        raise YouTubeNetworkError(f"HTTP {response.status_code}")
+        raise YouTubeNetworkError(f"HTTP {response.status_code}", status_code=response.status_code)
 
     try:
         response.raise_for_status()
     except httpx.HTTPStatusError as e:
-        raise YouTubeNetworkError(f"HTTP {e.response.status_code}") from e
+        raise YouTubeNetworkError(
+            f"HTTP {e.response.status_code}", status_code=e.response.status_code
+        ) from e
 
     try:
         payload: Any = response.json()

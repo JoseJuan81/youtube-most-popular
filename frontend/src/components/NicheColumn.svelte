@@ -8,11 +8,12 @@
   const verdictLabel: Record<NicheVerdict, string> = { EXPLOITABLE: 'Explotable', PROMISING: 'Prometedor', CROWDED: 'Competido', DEAD: 'Sin oportunidad' };
   const verdictClass: Record<NicheVerdict, string> = { EXPLOITABLE: 'text-green-600 bg-green-500/10', PROMISING: 'text-yellow-600 bg-yellow-500/10', CROWDED: 'text-orange-600 bg-orange-500/10', DEAD: 'text-red-600 bg-red-500/10' };
   const metrics = $derived(p.data ? [
-    ['Demanda', p.data.demand], ['Debilidad de oferta', p.data.supply_weakness],
-    ['Potencial de monetización', p.data.monetization_potential],
+    ['Demanda', p.data.components.demand], ['Debilidad de oferta', p.data.components.supply_weakness],
+    ['Potencial de monetización', p.data.components.monetization_potential],
   ] as const : []);
   const channelName = (c: NicheScore['top_channels'][number]) => c.title ?? c.channel_title ?? 'Canal';
   const channelId = (c: NicheScore['top_channels'][number]) => c.id ?? c.channel_id;
+  const channelVideoCount = (c: NicheScore['top_channels'][number]) => c.video_count_in_results ?? c.video_count ?? null;
 </script>
 <article class="min-w-0 rounded-apple-lg border border-apple-border bg-apple-surface p-5 shadow-apple-sm" aria-busy={p.loading}>
   <header class="flex items-start justify-between gap-3">
@@ -28,7 +29,7 @@
     <span class={`mt-3 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${verdictClass[p.data.verdict]}`}>{verdictLabel[p.data.verdict]}</span>
     <div class="mt-6 space-y-4">{#each metrics as metric}<div><div class="mb-1 flex justify-between text-sm"><span>{metric[0]}</span><span class="tabular-nums text-apple-text-2">{Math.round(metric[1])}/100</span></div><div class="h-2 overflow-hidden rounded-full bg-apple-bg" role="meter" aria-label={metric[0]} aria-valuenow={metric[1]} aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-apple-accent" style={`width: ${Math.max(0, Math.min(100, metric[1]))}%`}></div></div></div>{/each}</div>
     <dl class="mt-6 grid grid-cols-2 gap-3"><div class="rounded-apple bg-apple-bg p-3"><dt class="text-xs text-apple-text-2">Vistas medianas/día</dt><dd class="mt-1 font-semibold tabular-nums">{formatViews(p.data.top_video_stats.median_views_per_day)}</dd></div><div class="rounded-apple bg-apple-bg p-3"><dt class="text-xs text-apple-text-2">Antigüedad mediana</dt><dd class="mt-1 font-semibold tabular-nums">{Math.round(p.data.top_video_stats.median_age_days)} días</dd></div></dl>
-    <section class="mt-6"><h3 class="text-sm font-semibold">Canales líderes</h3><ol class="mt-2 divide-y divide-apple-border">{#each p.data.top_channels.slice(0, 5) as channel, i}<li class="flex items-center gap-2 py-2 text-sm"><span class="w-5 text-apple-text-2">{i + 1}</span><div class="min-w-0 flex-1">{#if channelId(channel)}<a class="block truncate font-medium hover:underline" href={channelUrl(channelId(channel)!)} target="_blank" rel="noreferrer">{channelName(channel)}</a>{:else}<span class="block truncate font-medium">{channelName(channel)}</span>{/if}<span class="text-xs text-apple-text-2">{channel.subscriber_count === null ? 'Suscriptores ocultos' : `${formatViews(channel.subscriber_count)} suscriptores`} · {channel.video_count === null ? '—' : `${formatViews(channel.video_count)} vídeos`}</span></div></li>{/each}</ol></section>
+    <section class="mt-6"><h3 class="text-sm font-semibold">Canales líderes</h3><ol class="mt-2 divide-y divide-apple-border">{#each p.data.top_channels.slice(0, 5) as channel, i}<li class="flex items-center gap-2 py-2 text-sm"><span class="w-5 text-apple-text-2">{i + 1}</span><div class="min-w-0 flex-1">{#if channelId(channel)}<a class="block truncate font-medium hover:underline" href={channelUrl(channelId(channel)!)} target="_blank" rel="noreferrer">{channelName(channel)}</a>{:else}<span class="block truncate font-medium">{channelName(channel)}</span>{/if}<span class="text-xs text-apple-text-2">{channel.subscriber_count === null ? 'Suscriptores ocultos' : `${formatViews(channel.subscriber_count)} suscriptores`} · {channelVideoCount(channel) === null ? '—' : `${formatViews(channelVideoCount(channel)!)} vídeos`}</span></div></li>{/each}</ol></section>
     <p class="mt-6 border-t border-apple-border pt-4 text-sm leading-relaxed text-apple-text-2">{p.data.explanation}</p>
   {/if}
 </article>

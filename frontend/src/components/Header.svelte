@@ -32,6 +32,8 @@
     onVideoDurationChange: (next: VideoDuration) => void;
     onTopicChange: (next: string) => void;
     onQueryChange: (next: string) => void;
+    onQuerySubmit: () => void;
+    onQueryClear: () => void;
     onDateChange: (preset: DatePreset, after?: string, before?: string) => void;
     onRefresh: () => void;
     refreshing: boolean;
@@ -107,11 +109,23 @@
     </nav>
 
     {#if p.view !== 'niches'}
-      <div class="mt-3 flex gap-2">
+      <form
+        class="mt-3 flex gap-2"
+        onsubmit={(e) => {
+          e.preventDefault();
+          p.onQuerySubmit();
+        }}
+      >
         <label
           class="flex min-h-11 min-w-0 flex-1 items-center rounded-apple border border-apple-border bg-apple-surface px-3 focus-within:ring-2 focus-within:ring-apple-accent"
         >
-          <Search size={17} class="shrink-0 text-apple-text-2" />
+          <button
+            type="submit"
+            aria-label="Buscar"
+            class="shrink-0 text-apple-text-2 outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+          >
+            <Search size={17} />
+          </button>
           <span class="sr-only">
             {p.view === 'channels' ? 'Buscar canales' : 'Buscar vídeos'}
           </span>
@@ -120,13 +134,14 @@
             value={p.query}
             placeholder={p.view === 'channels' ? 'Busca canales o creadores…' : 'Busca una idea o tema…'}
             oninput={(e) => p.onQueryChange(e.currentTarget.value)}
-            class="min-w-0 flex-1 bg-transparent px-2 text-sm text-apple-text outline-none"
+            class="min-w-0 flex-1 appearance-none bg-transparent px-2 text-sm text-apple-text outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {#if p.query}
             <button
-              onclick={() => p.onQueryChange('')}
+              type="button"
+              onclick={() => p.onQueryClear()}
               aria-label="Limpiar búsqueda"
-              class="text-apple-text-2 hover:text-apple-text"
+              class="text-apple-text-2 outline-none hover:text-apple-text focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               <X size={16} />
             </button>
@@ -134,6 +149,7 @@
         </label>
 
         <button
+          type="button"
           class="inline-flex min-h-11 items-center gap-2 rounded-apple border border-apple-border bg-apple-surface px-3 text-sm font-medium text-apple-text shadow-apple-sm"
           onclick={toggleFilters}
           aria-expanded={p.filtersOpen}
@@ -153,7 +169,7 @@
             class={`transition-transform ${p.filtersOpen ? 'rotate-180' : ''}`}
           />
         </button>
-      </div>
+      </form>
     {/if}
   </div>
 </header>

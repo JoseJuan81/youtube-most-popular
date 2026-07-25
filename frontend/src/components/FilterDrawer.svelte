@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
-  import { SORT_OPTIONS, TOPIC_OPTIONS } from '$lib/types';
+  import { LANGUAGE_OPTIONS, REGION_OPTIONS, SORT_OPTIONS, TOPIC_OPTIONS } from '$lib/types';
   import type { AvailableChannel, Mode } from '$stores/videos';
   import { videosStore } from '$stores/videos';
   import VideoFilters from './VideoFilters.svelte';
@@ -35,17 +35,8 @@
 
   const p: Props = $props();
 
-  const REGIONS = [
-    { code: '', label: 'Global' },
-    { code: 'ES', label: 'España' },
-    { code: 'US', label: 'Estados Unidos' },
-    { code: 'MX', label: 'México' },
-  ] as { code: Region | ''; label: string }[];
-
-  const LANGUAGES = [
-    { code: 'es', label: 'Español' },
-    { code: 'en', label: 'English' },
-  ] as { code: Language; label: string }[];
+  const REGIONS = REGION_OPTIONS;
+  const LANGUAGES = LANGUAGE_OPTIONS;
 
   const close = () => p.onClose();
 
