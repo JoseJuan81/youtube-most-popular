@@ -29,7 +29,12 @@ export const REGION_OPTIONS = [
   { code: 'RU', label: 'Rusia' },
 ] as { code: Region | ''; label: string }[];
 export const LANGUAGE_OPTIONS = [
-  { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' }, { code: 'en', label: 'Inglés' },
+  { code: 'pt', label: 'Portugués' }, { code: 'fr', label: 'Francés' },
+  { code: 'de', label: 'Alemán' }, { code: 'it', label: 'Italiano' },
+  { code: 'ja', label: 'Japonés' }, { code: 'ko', label: 'Coreano' },
+  { code: 'zh', label: 'Chino' }, { code: 'ru', label: 'Ruso' },
+  { code: 'hi', label: 'Hindi' },
 ] as { code: Language; label: string }[];
 export const DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] = [
   { value: 'any', label: 'Cualquier fecha' }, { value: 'today', label: 'Hoy' },
