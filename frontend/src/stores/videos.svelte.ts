@@ -11,7 +11,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const dateParams = (filter: DateFilter): { published_after?: string; published_before?: string } => {
   if (filter.preset === 'any') return {};
   if (filter.preset === 'custom') return { published_after: filter.after ? dateInputToIso(filter.after) : undefined, published_before: filter.before ? dateInputToIso(filter.before) : undefined };
-  const days = { week: 7, month: 30, quarter: 90, year: 365 } as const;
+  const days = { week: 7, month: 30, year: 365 } as const;
   const after = filter.preset === 'today' ? todayIso() : isoNDaysAgo(days[filter.preset]);
   const tomorrow = new Date(); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   return { published_after: dateInputToIso(after), published_before: filter.preset === 'today' ? dateInputToIso(tomorrow.toISOString().slice(0, 10)) : undefined };
@@ -73,75 +73,6 @@ export class VideosStore {
     this.state.subscriberMin = null;
     this.state.subscriberMax = null;
     this.state.page = 1;
-    await this.load();
-  }
-  // ----- Draft state for the FilterDrawer ---------------------------------
-  // The drawer's controls read/write `state.draft` so they can stage changes
-  // without firing `load()` until the user presses "Aplicar". `draftDirty`
-  // tracks whether the draft diverges from the applied `state` so the caller
-  // can decide whether to rehydrate on open.
-  syncDraftFromState(): void {
-    this.state.draft.region = this.state.region;
-    this.state.draft.language = this.state.language;
-    this.state.draft.sortBy = this.state.sortBy;
-    this.state.draft.channelFilter = this.state.channelFilter;
-    this.state.draft.channelId = this.state.channelId;
-    this.state.draft.videoDuration = this.state.videoDuration;
-    this.state.draft.topicId = this.state.topicId;
-    this.state.draft.dateFilter = { ...this.state.dateFilter };
-    this.state.draftDirty = false;
-  }
-  setDraftRegionLanguage(region: Region | '', language: Language): void {
-    this.state.draft.region = region;
-    this.state.draft.language = language;
-    this.state.draftDirty = true;
-  }
-  setDraftSortBy(value: SortBy): void {
-    this.state.draft.sortBy = value;
-    this.state.draftDirty = true;
-  }
-  setDraftChannelFilter(value: ChannelId | null): void {
-    this.state.draft.channelFilter = value;
-    this.state.draftDirty = true;
-  }
-  setDraftChannelId(value: ChannelId | null): void {
-    this.state.draft.channelId = value;
-    this.state.draftDirty = true;
-  }
-  setDraftVideoDuration(value: VideoDuration): void {
-    this.state.draft.videoDuration = value;
-    this.state.draftDirty = true;
-  }
-  setDraftTopicId(value: string): void {
-    this.state.draft.topicId = value;
-    this.state.draftDirty = true;
-  }
-  setDraftDatePreset(preset: DatePreset, after?: string, before?: string): void {
-    this.state.draft.dateFilter = { preset, after, before };
-    this.state.draftDirty = true;
-  }
-  resetDraft(): void {
-    this.state.draft.region = appEnv.defaultRegion as Region | '';
-    this.state.draft.language = appEnv.defaultLanguage as Language;
-    this.state.draft.sortBy = 'published_desc';
-    this.state.draft.channelFilter = null;
-    this.state.draft.channelId = null;
-    this.state.draft.videoDuration = 'any';
-    this.state.draft.topicId = '';
-    this.state.draft.dateFilter = { preset: 'any' };
-    this.state.draftDirty = true;
-  }
-  async applyDraft(): Promise<void> {
-    this.state.region = this.state.draft.region;
-    this.state.language = this.state.draft.language;
-    this.state.sortBy = this.state.draft.sortBy;
-    this.state.channelFilter = this.state.draft.channelFilter;
-    this.state.channelId = this.state.draft.channelId;
-    this.state.videoDuration = this.state.draft.videoDuration;
-    this.state.topicId = this.state.draft.topicId;
-    this.state.dateFilter = { ...this.state.draft.dateFilter };
-    this.state.page = 1;
-    this.state.draftDirty = false;
     await this.load();
   }
 }

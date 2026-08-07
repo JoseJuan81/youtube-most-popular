@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 
 from tests.integration.conftest import (
-    FakeVideoRepository,
     SAMPLE_CHANNEL_IDS,
+    FakeVideoRepository,
     _make_channel_id,
 )
 from youtube_trending.domain.channel_stats import ChannelStats

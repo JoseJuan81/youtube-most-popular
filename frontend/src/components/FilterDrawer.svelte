@@ -6,37 +6,31 @@
   import { videosStore } from '$stores/videos';
   import VideoFilters from './VideoFilters.svelte';
 
-  // The drawer reads from `draft*` props (a snapshot of `state.draft`) and
-  // dispatches through `onDraft*Change` setters that only mutate the draft.
-  // "Aplicar" invokes `onApply`, which commits the draft to `state` and calls
-  // `load()` exactly once. "Limpiar todo" invokes `onResetDraft`, which resets
-  // the draft in-place (no API call).
   interface Props {
     open: boolean;
-    draftRegion: Region | '';
-    draftLanguage: Language;
-    draftSortBy: SortBy;
-    draftChannelFilter: ChannelId | null;
-    draftChannelId: ChannelId | null;
-    draftVideoDuration: VideoDuration;
-    draftTopicId: string;
-    draftDatePreset: DatePreset;
-    draftCustomAfter?: string;
-    draftCustomBefore?: string;
+    region: Region | '';
+    language: Language;
+    sortBy: SortBy;
+    channelFilter: ChannelId | null;
+    channelId: ChannelId | null;
+    videoDuration: VideoDuration;
+    topicId: string;
+    datePreset: DatePreset;
+    customAfter?: string;
+    customBefore?: string;
     mode: Mode;
     view: 'videos' | 'channels' | 'niches';
     availableChannels: AvailableChannel[];
     onClose: () => void;
-    onDraftRegionChange: (next: Region | '') => void;
-    onDraftLanguageChange: (next: Language) => void;
-    onDraftSortChange: (next: SortBy) => void;
-    onDraftChannelChange: (next: ChannelId | null) => void;
-    onDraftChannelIdChange: (next: ChannelId | null) => void;
-    onDraftVideoDurationChange: (next: VideoDuration) => void;
-    onDraftTopicChange: (next: string) => void;
-    onDraftDateChange: (preset: DatePreset, after?: string, before?: string) => void;
-    onApply: () => void;
-    onResetDraft: () => void;
+    onRegionChange: (next: Region | '') => void;
+    onLanguageChange: (next: Language) => void;
+    onSortChange: (next: SortBy) => void;
+    onChannelChange: (next: ChannelId | null) => void;
+    onChannelIdChange: (next: ChannelId | null) => void;
+    onVideoDurationChange: (next: VideoDuration) => void;
+    onTopicChange: (next: string) => void;
+    onDateChange: (preset: DatePreset, after?: string, before?: string) => void;
+    onReset: () => void;
   }
 
   const p: Props = $props();
@@ -52,11 +46,6 @@
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();
-  };
-
-  const apply = () => {
-    void p.onApply();
-    close();
   };
 </script>
 
@@ -94,8 +83,8 @@
             Tema
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.draftTopicId}
-              onchange={(e) => p.onDraftTopicChange(e.currentTarget.value)}
+              value={p.topicId}
+              onchange={(e) => p.onTopicChange(e.currentTarget.value)}
             >
               {#each TOPIC_OPTIONS as o}
                 <option value={o.value}>{o.label}</option>
@@ -110,11 +99,11 @@
             Región
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.draftRegion}
-              onchange={(e) => p.onDraftRegionChange(e.currentTarget.value as Region | '')}
+              value={p.region}
+              onchange={(e) => p.onRegionChange(e.currentTarget.value as Region | '')}
             >
-              {#each REGION_OPTIONS as r}
-                <option value={r.value}>{r.label}</option>
+              {#each REGIONS as r}
+                <option value={r.code}>{r.label}</option>
               {/each}
             </select>
           </label>
@@ -122,11 +111,11 @@
             Idioma
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.draftLanguage}
-              onchange={(e) => p.onDraftLanguageChange(e.currentTarget.value as Language)}
+              value={p.language}
+              onchange={(e) => p.onLanguageChange(e.currentTarget.value as Language)}
             >
-              {#each LANGUAGE_OPTIONS as l}
-                <option value={l.value}>{l.label}</option>
+              {#each LANGUAGES as l}
+                <option value={l.code}>{l.label}</option>
               {/each}
             </select>
           </label>
@@ -134,14 +123,29 @@
             Orden
             <select
               class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
-              value={p.draftSortBy}
-              onchange={(e) => p.onDraftSortChange(e.currentTarget.value as SortBy)}
+              value={p.sortBy}
+              onchange={(e) => p.onSortChange(e.currentTarget.value as SortBy)}
             >
               {#each SORT_OPTIONS as o}
                 <option value={o.value}>{o.label}</option>
               {/each}
             </select>
           </label>
+          {#if p.mode === 'trending'}
+              <label class="block text-xs text-apple-text-2">
+                Canal
+                <select
+                  class="mt-1 min-h-10 w-full rounded-apple border border-apple-border bg-apple-bg px-3 text-sm text-apple-text"
+                  value={p.channelFilter ?? ''}
+                  onchange={(e) => p.onChannelChange((e.currentTarget.value || null) as ChannelId | null)}
+                >
+                  <option value="">Todos los canales</option>
+                  {#each p.availableChannels as ch}
+                    <option value={ch.id}>{ch.title}</option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
         </section>
 
         {#if (p.view as string) !== 'channels'}
@@ -153,7 +157,7 @@
     <footer class="flex items-center justify-between gap-3 border-t border-apple-border bg-apple-bg/60 px-5 py-3">
       <button
         class="min-h-10 rounded-apple px-3 text-sm font-medium text-apple-text-2 hover:text-apple-text focus:outline-none focus-visible:ring-2 focus-visible:ring-apple-accent"
-        onclick={p.onResetDraft}
+        onclick={p.onReset}
         type="button"
       >
         Limpiar todo

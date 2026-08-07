@@ -16,7 +16,6 @@ from youtube_trending.application.list_trending_videos import ListTrendingVideos
 from youtube_trending.domain.models import (
     ChannelId,
     Language,
-    Region,
     Thumbnail,
     Video,
     VideoId,
@@ -54,7 +53,7 @@ class _StaticDeps:
 
 def test_filter_keeps_videos_without_audio_language_tag() -> None:
     """Unknown-language videos are kept (soft filter, not hard exclude)."""
-    _ = _StaticDeps()  # noqa: F841 — referenced via type only
+    _ = _StaticDeps()
     videos = (_video(vid="a", lang=None), _video(vid="b", lang=None))
     out = ListTrendingVideos._filter_by_language(videos, Language("es"))
     assert [v.id for v in out] == [VideoId("a"), VideoId("b")]

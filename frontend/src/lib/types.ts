@@ -90,29 +90,6 @@ export const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'published_desc', label: 'Más recientes' }, { value: 'views_desc', label: 'Más vistos' },
   { value: 'outlier_desc', label: 'Outlier / replicables' },
 ];
-export const REGION_OPTIONS: { value: Region | ''; label: string }[] = [
-  { value: '', label: 'Global' }, { value: 'ES' as Region, label: 'España' },
-  { value: 'US' as Region, label: 'Estados Unidos' }, { value: 'MX' as Region, label: 'México' },
-];
-export const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
-  { value: 'es' as Language, label: 'Español' },
-  { value: 'en' as Language, label: 'Inglés' },
-  { value: 'pt' as Language, label: 'Portugués' },
-  { value: 'fr' as Language, label: 'Francés' },
-  { value: 'de' as Language, label: 'Alemán' },
-  { value: 'it' as Language, label: 'Italiano' },
-  { value: 'ja' as Language, label: 'Japonés' },
-  { value: 'ko' as Language, label: 'Coreano' },
-  { value: 'zh' as Language, label: 'Chino' },
-  { value: 'ru' as Language, label: 'Ruso' },
-  { value: 'hi' as Language, label: 'Hindi' },
-];
-export const DATE_OPTIONS: { value: DatePreset; label: string }[] = [
-  { value: 'any', label: 'Cualquier fecha' }, { value: 'today', label: 'Hoy' },
-  { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' },
-  { value: 'quarter', label: '3 meses' }, { value: 'year', label: 'Año' },
-  { value: 'custom', label: 'Personalizado' },
-];
 export interface Thumbnail { url: string; width: number; height: number }
 export interface Video { id: VideoId; title: string; channel_title: string; channel_id: ChannelId; view_count: number; published_at: string; thumbnail: Thumbnail; duration_seconds?: number; channel_subscriber_count?: number | null; views_per_subscriber?: number | null; is_outlier?: boolean }
 export type NicheVerdict = 'EXPLOITABLE' | 'PROMISING' | 'CROWDED' | 'DEAD';

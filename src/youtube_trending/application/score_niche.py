@@ -207,7 +207,7 @@ class ScoreNiche:
         chosen = [cid for cid, _ in ranked[:limit]]
         try:
             stats = await self._channel_stats_uc(ids=chosen)
-        except Exception as exc:  # noqa: BLE001 — degrade gracefully
+        except Exception as exc:
             self._logger.warning(
                 "niches.score.channel_stats_failed",
                 error=type(exc).__name__,
