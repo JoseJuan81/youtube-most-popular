@@ -30,23 +30,32 @@ def test_channels_search_with_valid_query_returns_items(
     assert max_results > 0
 
 
-def test_channels_search_empty_query_rejected(client: TestClient) -> None:
-    """`?q=` is rejected by the use case as INVALID_QUERY → 400."""
+def test_channels_search_empty_query_triggers_popular_mode(
+    client: TestClient, fake_repo_from_app: FakeVideoRepository
+) -> None:
+    """`?q=` (empty value) falls into popular mode and returns channels."""
     response = client.get("/api/v1/channels/search?q=")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "INVALID_QUERY"
+    assert response.status_code == 200
+    assert fake_repo_from_app.channel_search_order_calls[-1] == "viewCount"
 
 
-def test_channels_search_whitespace_query_rejected(client: TestClient) -> None:
+def test_channels_search_whitespace_query_triggers_popular_mode(
+    client: TestClient, fake_repo_from_app: FakeVideoRepository
+) -> None:
+    """Whitespace-only `q` normalizes to empty and falls into popular mode."""
     response = client.get("/api/v1/channels/search?q=%20%20%20")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "INVALID_QUERY"
+    assert response.status_code == 200
+    # The use case forwards `order=viewCount` to the adapter in popular mode.
+    assert fake_repo_from_app.channel_search_order_calls[-1] == "viewCount"
 
 
-def test_channels_search_without_q_rejected(client: TestClient) -> None:
-    """`q` is required by the route — FastAPI returns 422."""
+def test_channels_search_empty_q_triggers_popular_mode(
+    client: TestClient, fake_repo_from_app: FakeVideoRepository
+) -> None:
+    """`q` is optional now: missing it returns popular channels."""
     response = client.get("/api/v1/channels/search")
-    assert response.status_code == 422
+    assert response.status_code == 200
+    assert fake_repo_from_app.channel_search_order_calls[-1] == "viewCount"
 
 
 def test_channels_search_respects_region_param(
@@ -179,6 +188,7 @@ def test_channels_search_quota_exceeded_returns_503() -> None:
             max_results,
             *,
             topic_id=None,
+            order=None,
         ):
             from youtube_trending.domain.errors import YouTubeQuotaExceededError
 
@@ -218,6 +228,7 @@ def test_channels_search_api_key_missing_returns_503() -> None:
             max_results,
             *,
             topic_id=None,
+            order=None,
         ):
             from youtube_trending.domain.errors import YouTubeApiKeyMissingError
 

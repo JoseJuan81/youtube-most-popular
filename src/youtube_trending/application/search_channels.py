@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from youtube_trending.application.result import ChannelListResult
 from youtube_trending.application.search_videos import normalize_query
-from youtube_trending.domain.errors import InvalidQueryError
 from youtube_trending.domain.models import (
     CachedChannels,
     Language,
@@ -72,6 +71,10 @@ class SearchChannels:
         region_typed = _resolve_region(region)
         language_typed = _resolve_language(language, self._default_language)
         topic_typed = _resolve_topic(topic_id)
+        # Empty query without a topic means "give me popular channels". We
+        # forward an empty `query` to the adapter so it can switch to
+        # `order=viewCount`; a topic alone is a meaningful scope on its own.
+        is_popular_mode = not normalized and not topic_typed
         key = self._cache_key(normalized, region_typed, language_typed, topic_typed)
 
         cached = self._cache.get(key)
@@ -82,6 +85,7 @@ class SearchChannels:
                 region=region_typed,
                 language=language_typed,
                 topic_id=topic_typed,
+                popular=is_popular_mode,
                 items=len(cached.channels),
             )
             entry = cached
@@ -113,6 +117,7 @@ class SearchChannels:
         topic_id: str | None,
         key: str,
     ) -> CachedChannels:
+        popular_mode = not query and not topic_id
         self._logger.info(
             "channels.search.cache_miss",
             query=query,
@@ -120,6 +125,7 @@ class SearchChannels:
             language=language,
             max_results=self._max_results,
             topic_id=topic_id,
+            popular=popular_mode,
         )
         fetched = await self._repo.fetch_channels(
             query=query,
@@ -127,6 +133,7 @@ class SearchChannels:
             language=language,
             max_results=self._max_results,
             topic_id=topic_id,
+            order="viewCount" if popular_mode else None,
         )
         entry = CachedChannels(
             channels=tuple(fetched),
@@ -140,13 +147,17 @@ class SearchChannels:
     def _normalize_query(query: str) -> str:
         """Validate the raw query string; return the cache-ready normalized form.
 
-        Empty / whitespace-only → raise `InvalidQueryError` (400). Truncation
-        is delegated to `normalize_query` (100-char cap, matches video search).
+        An empty/whitespace-only query is allowed because empty `q` with no
+        `topic_id` is the "popular channels" path (the adapter switches to
+        `order=viewCount`). The route still rejects whitespace-only `q`
+        with a 400 `INVALID_QUERY` for callers that explicitly want a
+        keyword search.
+
+        Returns ``""`` to signal "no specific query" — the use case treats
+        that as popular mode. Otherwise returns the lowercased,
+        single-spaced, length-capped form for the cache key.
         """
-        normalized = normalize_query(query)
-        if not normalized:
-            raise InvalidQueryError(query)
-        return normalized
+        return normalize_query(query)
 
     @staticmethod
     def _cache_key(

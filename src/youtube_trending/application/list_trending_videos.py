@@ -236,6 +236,38 @@ class ListTrendingVideos:
         return [v for v in videos if v.channel_id == channel_id]
 
     @staticmethod
+    def _filter_by_language(
+        videos: tuple[Video, ...],
+        language: Language,
+    ) -> list[Video]:
+        """Drop videos whose `defaultAudioLanguage` clearly contradicts the
+        requested language.
+
+        YouTube's `videos.list?chart=mostPopular` does NOT honour
+        `relevanceLanguage`, so the trending snapshot is effectively
+        language-agnostic. To honour the language filter anyway, we drop
+        videos whose `snippet.defaultAudioLanguage` is set and does NOT
+        start with the requested BCP-47 prefix (so `es` matches `es`,
+        `es-419`, `es-MX`, etc.). Videos with no `defaultAudioLanguage`
+        are kept — uploader metadata is optional and we don't want to
+        penalise older videos that lack the field.
+
+        Trade-off: this is a "soft" filter. A region/language combination
+        with very few tagged videos in the requested language will return a
+        smaller set (possibly empty), which is the correct behaviour: an
+        empty state is more honest than English videos labelled as Chinese.
+        """
+        prefix = str(language).lower()
+
+        def matches(video: Video) -> bool:
+            tag = video.default_audio_language
+            if tag is None:
+                return True
+            return tag.lower().startswith(prefix)
+
+        return [video for video in videos if matches(video)]
+
+    @staticmethod
     def _filter_by_duration(
         videos: list[Video],
         duration: VideoDuration,

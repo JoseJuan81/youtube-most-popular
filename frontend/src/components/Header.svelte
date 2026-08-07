@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from '@lucide/svelte';
   import type { ChannelId, DatePreset, Language, Region, SortBy, VideoDuration } from '$lib/types';
+  import { activeFilterChips } from '$lib/activeFilters';
   import type { AvailableChannel, Mode } from '$stores/videos';
   import { videosStore } from '$stores/videos';
 

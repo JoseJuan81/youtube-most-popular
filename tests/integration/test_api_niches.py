@@ -54,9 +54,12 @@ def test_returns_score_for_valid_query(
     assert body["n_results"] == 3
     assert body["total_results_youtube"] == 35_000
     assert body["verdict"] in {"EXPLOITABLE", "PROMISING", "CROWDED", "DEAD"}
-    # Components: all three sub-scores present.
+    # Flat sub-scores mirror the nested `components` block. The web client
+    # reads from the root; both shapes must stay in sync (mapper is the
+    # single source of truth — see `routes/niches.py:_to_response`).
     for c in ("demand", "supply_weakness", "monetization_potential"):
-        assert c in body["components"]
+        assert c in body, f"missing flat field: {c}"
+        assert body[c] == body["components"][c], f"flat/nested mismatch for {c}"
     # Top-video stats block has every required field.
     stats = body["top_video_stats"]
     for s in (
@@ -96,6 +99,47 @@ def test_empty_results_returns_dead() -> None:
     assert body["top_video_stats"]["median_views"] == 0
     assert body["top_video_stats"]["median_views_per_day"] == 0
     assert body["top_channels"] == []
+
+
+# ── channel-stats enrichment ──────────────────────────────────────────────
+
+
+def test_top_channels_carry_subscriber_counts(
+    client: TestClient, fake_repo_from_app: FakeVideoRepository
+) -> None:
+    """Each top channel in the response carries the `subscriber_count`
+    from the fake repo's `channel_stats` table — proves the
+    `ScoreNiche → GetChannelStats → fetch_channel_stats` chain is wired
+    end-to-end (not just the `videos.list` call)."""
+    body = client.get("/api/v1/niches/score?q=pilates").json()
+    assert body["top_channels"], "expected at least one top channel"
+    for ch in body["top_channels"]:
+        assert ch["subscriber_count"] is not None, (
+            f"subscriber_count should not be null for {ch['id']}; "
+            f"if it is, channel-stats enrichment is not running."
+        )
+        # The fake derives subscriber_count from the channel fixture's
+        # `view_count` field, which we control. Spot-check the mapping
+        # round-tripped correctly.
+        assert ch["subscriber_count"] > 0
+    # And the repo was hit exactly once with the search slice's channels
+    # (not with every channel in the default fixture).
+    assert len(fake_repo_from_app.channel_stats_calls) == 1
+    requested_ids = {str(cid) for cid in fake_repo_from_app.channel_stats_calls[0]}
+    assert len(requested_ids) > 0
+
+
+def test_top_channels_null_when_stats_unavailable(
+    client: TestClient, fake_repo_from_app: FakeVideoRepository
+) -> None:
+    """If the fake repo's channel_stats table is empty (so the channel
+    can't be enriched), `subscriber_count` falls back to `null` — the
+    UI renders "Suscriptores ocultos" — instead of crashing the score."""
+    fake_repo_from_app.channel_stats = ()
+    body = client.get("/api/v1/niches/score?q=pilates").json()
+    assert body["top_channels"]
+    for ch in body["top_channels"]:
+        assert ch["subscriber_count"] is None
 
 
 # ── validation ─────────────────────────────────────────────────────────────

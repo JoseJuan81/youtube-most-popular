@@ -100,7 +100,10 @@ async def test_request_includes_required_params(
     assert params["part"] == "snippet,statistics,contentDetails"
     assert params["chart"] == "mostPopular"
     assert params["regionCode"] == "US"
-    assert params["relevanceLanguage"] == "en"
+    # `videos.list?chart=mostPopular` ignores `relevanceLanguage`; the
+    # trending-language filter is applied post-fetch on
+    # `snippet.defaultAudioLanguage`. See `ListTrendingVideos._filter_by_language`.
+    assert "relevanceLanguage" not in params
     assert params["maxResults"] == str(PER_PAGE)
     assert params["key"] == "test-key-1234"
 

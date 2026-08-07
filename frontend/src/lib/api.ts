@@ -8,5 +8,19 @@ export interface VideosApi { list(params?: ListParams): Promise<VideosResponse>;
 export interface ChannelsApi { search(params: { q: string; region?: Region | ''; language?: Language; page?: number; page_size?: number; order?: 'relevance' | 'date'; topic_id?: string }): Promise<ChannelsListResponse> }
 export interface CacheApi { refresh(params?: { region?: Region | ''; language?: Language }): Promise<CacheRefreshResponse> }
 export interface HealthApi { get(): Promise<HealthResponse> }
-export const api = { videos: { list: (p: ListParams = {}) => request<VideosResponse>('GET', '/api/v1/videos', { ...p }), search: (p: ListParams & { q: string }) => request<VideosResponse>('GET', '/api/v1/videos/search', { ...p }) }, channels: { search: (p: Parameters<ChannelsApi['search']>[0]) => request<ChannelsListResponse>('GET', '/api/v1/channels/search', p) }, niches: { score: (p: { q: string; region?: Region | ''; language?: Language }) => request<NicheScore>('GET', '/api/v1/niches/score', p) }, cache: { refresh: (p: { region?: Region | ''; language?: Language } = {}) => request<CacheRefreshResponse>('POST', '/api/v1/cache/refresh', p) }, health: { get: () => request<HealthResponse>('GET', '/api/v1/health') } } as const;
+export const api = {
+  videos: {
+    list: (p: ListParams = {}) => request<VideosResponse>('GET', '/api/v1/videos', { ...p }),
+    search: (p: ListParams & { q: string }) => request<VideosResponse>('GET', '/api/v1/videos/search', { ...p }),
+  },
+  channels: {
+    // `q` is always forwarded — even when empty — so the backend can switch
+    // into "popular channels" mode on first open of the channels tab.
+    search: (p: Parameters<ChannelsApi['search']>[0]) =>
+      request<ChannelsListResponse>('GET', '/api/v1/channels/search', { ...p }, { keepEmpty: ['q'] }),
+  },
+  niches: { score: (p: { q: string; region?: Region | ''; language?: Language }) => request<NicheScore>('GET', '/api/v1/niches/score', p) },
+  cache: { refresh: (p: { region?: Region | ''; language?: Language } = {}) => request<CacheRefreshResponse>('POST', '/api/v1/cache/refresh', p) },
+  health: { get: () => request<HealthResponse>('GET', '/api/v1/health') },
+} as const;
 

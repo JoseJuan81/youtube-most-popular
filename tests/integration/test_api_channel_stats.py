@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from tests.integration.conftest import (
     FakeVideoRepository,
+    SAMPLE_CHANNEL_IDS,
     _make_channel_id,
 )
 from youtube_trending.domain.channel_stats import ChannelStats
@@ -55,11 +56,10 @@ def test_returns_stats_for_valid_ids(
 ) -> None:
     """Pass 2 valid ids; response shape mirrors the schema, both ids present.
 
-    The fake repo's default `channel_stats` are keyed by `ch_<vid_id>` ids,
-    so we build the request id list from the same derivation rather than
-    from `SAMPLE_CHANNEL_IDS` (which keys sample channels by video id)."""
-    id_a = _make_channel_id("ch_vid_a")
-    id_b = _make_channel_id("ch_vid_b")
+    The fake repo's default `channel_stats` are keyed by the sample video
+    ids (see `SAMPLE_CHANNEL_IDS`), so we use that mapping here."""
+    id_a = SAMPLE_CHANNEL_IDS["vid_a"]
+    id_b = SAMPLE_CHANNEL_IDS["vid_b"]
     response = client.get(f"/api/v1/channels/stats?ids={id_a},{id_b}")
     assert response.status_code == 200
     body = response.json()
@@ -173,7 +173,7 @@ def test_caches_results(
     client: TestClient, fake_repo_from_app: FakeVideoRepository
 ) -> None:
     """Two calls with the same id hit the repo exactly once."""
-    ids = _make_channel_id("ch_vid_a")
+    ids = SAMPLE_CHANNEL_IDS["vid_a"]
     client.get(f"/api/v1/channels/stats?ids={ids}")
     client.get(f"/api/v1/channels/stats?ids={ids}")
     assert len(fake_repo_from_app.channel_stats_calls) == 1
@@ -184,8 +184,8 @@ def test_caches_results_independent_of_request_order(
 ) -> None:
     """`?ids=A,B` and `?ids=B,A` are the same cache bucket — the second
     call must NOT hit the repo a second time."""
-    id_a = _make_channel_id("ch_vid_a")
-    id_b = _make_channel_id("ch_vid_b")
+    id_a = SAMPLE_CHANNEL_IDS["vid_a"]
+    id_b = SAMPLE_CHANNEL_IDS["vid_b"]
     client.get(f"/api/v1/channels/stats?ids={id_a},{id_b}")
     client.get(f"/api/v1/channels/stats?ids={id_b},{id_a}")
     assert len(fake_repo_from_app.channel_stats_calls) == 1
@@ -234,7 +234,7 @@ def test_quota_exceeded_returns_503() -> None:
     app = create_app(state={"repo": _QuotaRepo()})
     with TestClient(app) as c:
         response = c.get(
-            f"/api/v1/channels/stats?ids={_make_channel_id('ch_vid_a')}"
+            f"/api/v1/channels/stats?ids={SAMPLE_CHANNEL_IDS['vid_a']}"
         )
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "YOUTUBE_QUOTA_EXCEEDED"
